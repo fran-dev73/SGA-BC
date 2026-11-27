@@ -5,9 +5,9 @@ namespace AntonioNadal.SGA;
 /// Lo de "PermissionSet-SGA" más la inicialización del contenido, que deja un almacén sin nada
 /// ubicado. Se asigna a los responsables de almacén.
 ///
-/// El reparto de órdenes de picking no va aquí: quién puede asignar lo decide la casilla
+/// La asignación de órdenes de picking no va aquí: quién puede asignar lo decide la casilla
 /// "Responsable picking SGA" de Configuración de usuarios, que se comprueba por código cuando
-/// la configuración exige asignación. Sin ella el reparto es libre.
+/// la configuración exige asignación. Sin ella la asignación es libre.
 /// </summary>
 permissionset 51101 "SGA-Responsable"
 {

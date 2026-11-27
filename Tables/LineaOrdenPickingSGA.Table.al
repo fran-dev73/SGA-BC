@@ -10,7 +10,7 @@ using Microsoft.Inventory.Location;
 /// cantidad de un producto y lote determinados.
 ///
 /// Una línea del documento origen puede dar varias líneas de picking si la cantidad está
-/// repartida entre varias ubicaciones o varios lotes, por eso se guarda "No. Linea Origen".
+/// distribuida entre varias ubicaciones o varios lotes, por eso se guarda "No. Linea Origen".
 /// En una reubicación (orden de origen Reposicion) la parada lleva además "Cod. Bin Destino":
 /// lo recogido no sale del almacén, se deja en esa ubicación de picking.
 /// Las líneas se ordenan por "Secuencia Picking" para que el recorrido sea el físico.

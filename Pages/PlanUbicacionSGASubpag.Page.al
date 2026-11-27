@@ -2,13 +2,13 @@ namespace AntonioNadal.SGA;
 
 /// <summary>
 /// Page Plan Ubicacion SGA Subpag (ID 51130).
-/// Tabla de "Ubicar producto" con el reparto propuesto: un trozo por línea, su hueco y si se ha
+/// Tabla de "Ubicar producto" con el desglose propuesto: un trozo por línea, su hueco y si se ha
 /// podido ubicar o por qué no. Comparte la tabla temporal con la página madre (Cargar), así que
 /// lo que se cambia aquí lo ve ella al confirmar.
 /// </summary>
 page 51130 "Plan Ubicacion SGA Subpag"
 {
-    Caption = 'Reparto SGA';
+    Caption = 'Desglose SGA';
     PageType = ListPart;
     SourceTable = "Linea Ubicacion SGA";
     InsertAllowed = false;

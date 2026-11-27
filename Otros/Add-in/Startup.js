@@ -72,6 +72,10 @@
         SGA3D.refrescar(datos);
     };
 
+    window.FijarGruposIIEE = function (grupos) {
+        SGA3D.fijarGrupos(grupos);
+    };
+
     window.Preparar = function (criterio, texto) {
         SGA3D.preparar(criterio, texto);
     };

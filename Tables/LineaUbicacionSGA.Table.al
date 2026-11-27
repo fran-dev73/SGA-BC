@@ -7,7 +7,7 @@ using Microsoft.Inventory.Item;
 /// Un trozo de mercancía a ubicar, con su unidad, el hueco propuesto, el que se confirma y si se
 /// ha podido ubicar o por qué no. Es la tabla única de "trozo a ubicar"; Origen dice para qué es
 /// cada línea:
-/// - Manual: el reparto de "Ubicar producto" (cada palé y el resto).
+/// - Manual: el desglose de "Ubicar producto" (cada palé y el resto).
 /// - "Carga Inicial": el resultado de la carga inicial y de "Ubicar seleccionadas".
 /// - Compra y Produccion: lo que ha entrado en "Ubicar entradas" (un ensamblado, o un producto,
 ///   lote y unidad de un albarán de compra) y el palé de una tarea en "Imprimir y
@@ -30,7 +30,7 @@ table 51114 "Linea Ubicacion SGA"
         field(1; Linea; Integer)
         {
             Caption = 'Línea';
-            ToolTip = 'Número de la línea, en el orden en que se ha repartido o cargado.';
+            ToolTip = 'Número de la línea, en el orden en que se ha desglosado o cargado.';
             DataClassification = ToBeClassified;
         }
         field(2; Origen; Enum "Origen Mov. SGA")
@@ -205,6 +205,13 @@ table 51114 "Linea Ubicacion SGA"
             DataClassification = ToBeClassified;
             DecimalPlaces = 0 : 5;
         }
+        field(62; "Cantidad No Disponible"; Decimal)
+        {
+            Caption = 'Ya no está';
+            ToolTip = 'Parte de esta entrada que ya no está en el stock de BC (consumida, vendida, ajustada o traspasada) sin haberse ubicado: no hay que ubicarla.';
+            DataClassification = ToBeClassified;
+            DecimalPlaces = 0 : 5;
+        }
     }
 
     keys
@@ -256,14 +263,18 @@ table 51114 "Linea Ubicacion SGA"
     end;
 
     /// <summary>
-    /// Cantidad de una entrada que todavía falta por colocar.
+    /// Cantidad de una entrada que todavía falta por colocar: lo entrado menos lo ya ubicado y
+    /// menos lo que ya no está en BC.
     /// </summary>
     procedure Pendiente(): Decimal
+    var
+        falta: Decimal;
     begin
-        if "Cantidad Entrada" - "Cantidad Ya Ubicada" < 0 then
+        falta := "Cantidad Entrada" - "Cantidad Ya Ubicada" - "Cantidad No Disponible";
+        if falta < 0 then
             exit(0);
 
-        exit("Cantidad Entrada" - "Cantidad Ya Ubicada");
+        exit(falta);
     end;
 
     /// <summary>

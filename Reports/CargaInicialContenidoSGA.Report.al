@@ -58,7 +58,7 @@ report 51102 "Carga Inicial Contenido SGA"
                     {
                         Caption = 'Ubicación de destino';
                         OptionCaption = 'Ubicación fija del producto,Ubicación indicada,Huecos libres';
-                        ToolTip = 'Huecos libres: cada palé a un hueco vacío por la ruta (primero picking, hasta el máximo por producto, y luego almacenamiento) y el resto junto a un hueco con sitio; lo que no cabe no se carga. Ubicación fija del producto: a su casa (Shelf No.) o, si no tiene, a la ubicación indicada. Ubicación indicada: todo a una ubicación de paso.';
+                        ToolTip = 'Huecos libres: cada palé a un hueco vacío por la ruta (primero picking, hasta el máximo por producto, y luego almacenamiento) y el resto junto a un hueco con sitio; lo que no cabe no se carga. La materia prima no se parte en palés: cada lote entero a un solo sitio (junto al mismo producto, a un hueco vacío o al primero con sitio). Ubicación fija del producto: a la ubicación que lo tiene como "Producto fijo" o, si no tiene, a la ubicación indicada. Ubicación indicada: todo a una ubicación de paso.';
                         ApplicationArea = All;
                     }
                     field(UbicacionIndicada; codUbicacionIndicada)
@@ -98,7 +98,7 @@ report 51102 "Carga Inicial Contenido SGA"
                     field(Simular; blnSimular)
                     {
                         Caption = 'Solo simular';
-                        ToolTip = 'Hace el reparto completo, enseña el resultado hueco a hueco y lo deshace. Conviene ejecutarlo así la primera vez.';
+                        ToolTip = 'Hace la carga completa, enseña el resultado hueco a hueco y lo deshace. Conviene ejecutarlo así la primera vez.';
                         ApplicationArea = All;
                     }
                 }

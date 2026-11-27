@@ -46,7 +46,7 @@ pageextension 51103 "Order Processor SGA" extends "Order Processor Role Center"
                 action(UbicarEnsambladosSGA)
                 {
                     Caption = 'Ubicar ensamblados';
-                    ToolTip = 'Reparte entre huecos lo que ha salido de los ensamblados de un día.';
+                    ToolTip = 'Ubica en huecos lo que ha salido de los ensamblados de un día.';
                     ApplicationArea = All;
                     Image = Warehouse;
                     RunObject = page "Ubicar Entradas SGA";
@@ -63,7 +63,7 @@ pageextension 51103 "Order Processor SGA" extends "Order Processor Role Center"
                 action(UbicarRecepcionesSGA)
                 {
                     Caption = 'Ubicar recepciones';
-                    ToolTip = 'Reparte entre huecos lo que ha llegado en las recepciones de compra de un día.';
+                    ToolTip = 'Ubica en huecos lo que ha llegado en las recepciones de compra de un día.';
                     ApplicationArea = All;
                     Image = Warehouse;
                     RunObject = page "Ubicar Entradas SGA";
@@ -80,7 +80,7 @@ pageextension 51103 "Order Processor SGA" extends "Order Processor Role Center"
                 action(AsignarPickingSGA)
                 {
                     Caption = 'Asignar órdenes de picking';
-                    ToolTip = 'Reparte las órdenes de picking entre los preparadores y fija su prioridad.';
+                    ToolTip = 'Asigna las órdenes de picking a los preparadores y fija su prioridad.';
                     ApplicationArea = All;
                     Image = Warehouse;
                     RunObject = page "Asignar Ordenes Picking SGA";
@@ -233,7 +233,7 @@ pageextension 51103 "Order Processor SGA" extends "Order Processor Role Center"
                 action(CargaInicialSGA)
                 {
                     Caption = 'Carga inicial de contenido';
-                    ToolTip = 'Reparte el stock que ya existe en BC entre las ubicaciones. Conviene lanzarlo primero en simulación.';
+                    ToolTip = 'Ubica en los huecos el stock que ya existe en BC. Conviene lanzarlo primero en simulación.';
                     ApplicationArea = All;
                     Image = Import;
                     RunObject = report "Carga Inicial Contenido SGA";

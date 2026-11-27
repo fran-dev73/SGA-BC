@@ -32,7 +32,7 @@ page 51123 "Ubicar Entradas SGA"
     InsertAllowed = false;
     DeleteAllowed = false;
     AboutTitle = 'Ubicar entradas';
-    AboutText = 'Ajuste los filtros de arriba (fechas, almacén, clase de artículo, producto, solo lo pendiente) y pulse "Proponer ubicaciones". El sistema reparte lo que ha entrado entre huecos, sin repetir ninguno. Puede pedir otra ubicación para cualquier línea antes de confirmar.';
+    AboutText = 'Ajuste los filtros de arriba (fechas, almacén, clase de artículo, producto, solo lo pendiente) y pulse "Proponer ubicaciones". El sistema ubica lo que ha entrado en huecos, sin repetir ninguno. Puede pedir otra ubicación para cualquier línea antes de confirmar.';
 
     layout
     {
@@ -176,6 +176,12 @@ page 51123 "Ubicar Entradas SGA"
                     ApplicationArea = All;
                     Editable = false;
                 }
+                field("Cantidad No Disponible"; Rec."Cantidad No Disponible")
+                {
+                    ApplicationArea = All;
+                    Editable = false;
+                    BlankZero = true;
+                }
                 field("Cantidad a Ubicar"; Rec.Cantidad)
                 {
                     Caption = 'A ubicar';
@@ -239,7 +245,7 @@ page 51123 "Ubicar Entradas SGA"
             action(ProponerTodas)
             {
                 Caption = 'Proponer ubicaciones';
-                ToolTip = 'Reparte todo lo pendiente entre huecos, sin asignar el mismo a dos líneas.';
+                ToolTip = 'Propone un hueco para todo lo pendiente, sin asignar el mismo a dos líneas.';
                 ApplicationArea = All;
                 Image = Suggest;
 

@@ -13,8 +13,9 @@ using Microsoft.Inventory.Location;
 /// conciliar a la vez sin pisarse.
 ///
 /// Es también la tabla de stock por lote en memoria: "Pendiente Ubicar SGA" y la carga inicial
-/// la usan como temporal, y para eso llevan los campos 90 a 93 (caducidad, lo que está en
-/// documentos, lo que se ubica desde la página y su desglose), que la conciliación no rellena.
+/// la usan como temporal, y para eso llevan los campos 90 a 96 (caducidad, lo que está en
+/// documentos, lo que se ubica desde la página, su desglose y, en Pendiente de ubicar, el
+/// origen y su documento), que la conciliación no rellena.
 /// </summary>
 table 51107 "Buffer Conciliacion SGA"
 {
@@ -91,7 +92,7 @@ table 51107 "Buffer Conciliacion SGA"
             Caption = 'En recepciones o ensamblados';
             DataClassification = ToBeClassified;
             DecimalPlaces = 0 : 5;
-            ToolTip = 'Parte de lo sin ubicar que está pendiente en "Ubicar recepciones" o "Ubicar ensamblados". Se ubica desde esas pantallas, no desde aquí: si se ubicara aquí, ellas lo volverían a pedir. En Pendiente de ubicar, pulse para abrir esa pantalla con los documentos del producto.';
+            ToolTip = 'Parte de lo sin ubicar que está pendiente en "Ubicar recepciones" o "Ubicar ensamblados". Se ubica desde esas pantallas: si se ubicara por otro lado, ellas lo volverían a pedir.';
         }
         field(92; "A Ubicar"; Decimal)
         {
@@ -105,6 +106,18 @@ table 51107 "Buffer Conciliacion SGA"
             Caption = 'Desglose';
             DataClassification = ToBeClassified;
             ToolTip = 'Lo que hay que ubicar aquí, en palés, cajas y botellas sueltas.';
+        }
+        field(95; Origen; Enum "Origen Pendiente SGA")
+        {
+            Caption = 'Origen';
+            DataClassification = ToBeClassified;
+            ToolTip = 'Qué metió en BC el stock sin ubicar: Compra (albarán de compra), Ensamblado, Producción, Ajuste (ajuste positivo en un diario de productos o en el inventario físico), Traspaso (entrada de un pedido de transferencia), Devolución de venta (abono o recepción de devolución de un cliente), Devolución de consumo (material que vuelve al almacén desde un ensamblado o una orden de producción). Quitado en SGA: se sacó de su ubicación (vaciar, quitar, recuento a la baja).';
+        }
+        field(96; "Documento Origen"; Code[20])
+        {
+            Caption = 'Documento';
+            DataClassification = ToBeClassified;
+            ToolTip = 'Nº del documento de BC con el que entró el stock: el albarán de compra, el ensamblado, el diario… En blanco si se quitó en SGA.';
         }
     }
 
@@ -151,17 +164,5 @@ table 51107 "Buffer Conciliacion SGA"
             else
                 exit('Unfavorable');
         end;
-    end;
-
-    /// <summary>
-    /// Estilo de "En documentos" en Pendiente de ubicar: en ámbar si parte está en documentos
-    /// de entrada que todavía no se han ubicado.
-    /// </summary>
-    procedure EstiloEnDocumentos(): Text
-    begin
-        if "En Documentos" > 0 then
-            exit('Ambiguous');
-
-        exit('Standard');
     end;
 }

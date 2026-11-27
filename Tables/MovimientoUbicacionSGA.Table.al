@@ -243,6 +243,27 @@ table 51103 "Movimiento Ubicacion SGA"
     end;
 
     /// <summary>
+    /// Deja solo los movimientos de una ubicación, de entrada y de salida: los que la tienen de
+    /// origen o de destino. El "o" entre los dos campos va en el grupo de filtros -1. Sin
+    /// ubicación (una ficha nueva) no deja ninguno: en blanco casarían todas las entradas y salidas.
+    /// </summary>
+    procedure FiltrarUbicacion(prm_Almacen: Code[10]; prm_Ubicacion: Code[20])
+    var
+        grupo: Integer;
+    begin
+        if prm_Ubicacion = '' then
+            SetRange("No. Movimiento", 0)
+        else
+            SetRange("No. Movimiento");
+        SetRange("Cod. Almacen", prm_Almacen);
+        grupo := FilterGroup();
+        FilterGroup(-1);
+        SetRange("Cod. Bin Origen", prm_Ubicacion);
+        SetRange("Cod. Bin Destino", prm_Ubicacion);
+        FilterGroup(grupo);
+    end;
+
+    /// <summary>
     /// Texto legible del recorrido del movimiento, para listas y factboxes.
     /// </summary>
     procedure Recorrido(): Text

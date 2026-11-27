@@ -353,12 +353,19 @@ table 51101 "Ubicacion SGA"
     end;
 
     trigger OnDelete()
-    var
-        rContenido: Record "Contenido Ubicacion SGA";
-        UbicacionConContenidoErr: Label 'No se puede eliminar la ubicación %1 porque todavía tiene contenido.', Comment = '%1 = ubicación';
     begin
-        rContenido.FiltrarUbicacion("Cod. Almacen", "Cod. Bin");
-        if not rContenido.IsEmpty() then
+        TestSePuedeEliminar();
+    end;
+
+    /// <summary>
+    /// Error si la ubicación tiene contenido: solo se elimina vacía. Lo usan OnDelete y
+    /// EliminarConConfirmacion de Cod. "Gestion Ubicaciones SGA", que lo mira antes de preguntar.
+    /// </summary>
+    procedure TestSePuedeEliminar()
+    var
+        UbicacionConContenidoErr: Label 'No se puede eliminar la ubicación %1 porque todavía tiene contenido. Vacíela o traslade su contenido antes.', Comment = '%1 = ubicación';
+    begin
+        if not EstaVacia() then
             Error(UbicacionConContenidoErr, "Cod. Bin");
     end;
 

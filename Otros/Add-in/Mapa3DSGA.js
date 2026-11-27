@@ -33,6 +33,7 @@ var SGA3D = (function () {
     var busqueda = '';      // texto buscado, en mayúsculas; vacío = no se busca
     var busquedaExacta = false; // la búsqueda llegó de AL (Preparar): un producto exacto
     var grupoIIEE = '';     // Grupo IIEE elegido: resalta las ubicaciones con productos de ese grupo
+    var gruposIIEE = [];    // todos los Grupos IIEE de los productos (FijarGruposIIEE de AL)
 
     // Vista 3D
     var cubos = [];         // cubos ya proyectados, ordenados de atrás a adelante
@@ -569,6 +570,11 @@ var SGA3D = (function () {
         var sel = document.getElementById('sga3d-grupo');
         if (!sel) { return; }
         var vistos = {}, grupos = [], i, j;
+        // Los de las fichas de producto, aunque no estén ubicados, y los que haya en las
+        // ubicaciones por si alguno ya no lo lleva ningún producto.
+        for (i = 0; i < gruposIIEE.length; i++) {
+            if (!vistos[gruposIIEE[i]]) { vistos[gruposIIEE[i]] = true; grupos.push(gruposIIEE[i]); }
+        }
         for (i = 0; i < ubicaciones.length; i++) {
             var gi = ubicaciones[i].gi || [];
             for (j = 0; j < gi.length; j++) {
@@ -1646,7 +1652,8 @@ var SGA3D = (function () {
                 html += '<tr' + (k.x ? ' class="sga3d-tip-bloq"' : '') + '>' +
                     '<td><b>' + esc(k.t || k.p) + '</b><br><small>' + esc(k.p) +
                     (k.l ? ' · Lote ' + esc(k.l) : '') +
-                    (k.f ? ' · Cad. ' + esc(fechaCorta(k.f)) : '') + '</small></td>' +
+                    (k.f ? ' · Cad. ' + esc(fechaCorta(k.f)) : '') +
+                    (k.gi ? ' · Grupo IIEE ' + esc(k.gi) : '') + '</small></td>' +
                     '<td class="sga3d-tip-cant">' + numero(k.q) + ' ' + esc(k.u) + '</td>' +
                     '<td class="sga3d-tip-pale">' + (k.g ? esc(k.g) +
                         (k.gf ? '<br><small>' + numero(k.gf) + ' ' + esc(k.u) + '/palé</small>' : '') : '') + '</td>' +
@@ -1789,6 +1796,12 @@ var SGA3D = (function () {
             pintar();
             mostrarInfo(null);
         },
+        // La llama AL con los Grupos IIEE de las fichas de producto, antes que las ubicaciones.
+        fijarGrupos: function (json) {
+            try { gruposIIEE = JSON.parse(json) || []; } catch (err) { gruposIIEE = []; }
+            sincronizarGrupos();
+        },
+
         // La llama AL para abrir el mapa con un criterio de color ('estado', 'abc' o
         // 'caducidad') y un texto ya buscado (producto o ubicación). Deja los controles de la
         // barra igual que si el operario los hubiera elegido.

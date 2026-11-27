@@ -105,6 +105,71 @@ codeunit 51105 "Gestion Entradas SGA"
             else
                 Error(OrigenNoUbicableErr);
         end;
+        AjustarAlStock(prm_Buffer, prm_SoloPendientes);
+    end;
+
+    /// <summary>
+    /// Que ninguna entrada pida ubicar lo que ya no está: de cada lote solo se puede ubicar lo
+    /// que queda en el stock de BC sin ubicar (SinUbicarPorLote de Cod. "Consulta Stock SGA"),
+    /// que ya descuenta lo consumido, vendido, ajustado o traspasado. Ese disponible se da a las
+    /// entradas más recientes primero (lo que sale del almacén es lo más antiguo); lo que no
+    /// llega queda en "Cantidad No Disponible" y no se pide. Con prm_SoloPendientes se quitan las
+    /// filas que se quedan sin nada que ubicar.
+    /// </summary>
+    local procedure AjustarAlStock(var prm_Buffer: Record "Linea Ubicacion SGA" temporary; prm_SoloPendientes: Boolean)
+    var
+        TempFila: Record "Linea Ubicacion SGA" temporary;
+        sinUbicar: Dictionary of [Code[50], Decimal];
+        disponible: Dictionary of [Text, Decimal];
+        leidos: List of [Text];
+        lote: Code[50];
+        loteStock: Code[50];
+        clave: Text;
+        factor: Decimal;
+        faltaBase: Decimal;
+        asignadoBase: Decimal;
+        quedaBase: Decimal;
+    begin
+        // Una copia sobre la misma tabla, para no tocar los filtros ni el orden de la página.
+        TempFila.Copy(prm_Buffer, true);
+        TempFila.Reset();
+        // Por Linea, de la última a la primera: las filas se crean en orden de registro.
+        TempFila.Ascending(false);
+        if not TempFila.FindSet() then
+            exit;
+        repeat
+            // Sin lotes de BC, el stock no lleva lote: se cuadra por el total del producto.
+            lote := TempFila."No. Lote";
+            if not cStock.LoteEstandar(TempFila."No. Producto") then
+                lote := '';
+            clave := TempFila."Cod. Almacen" + '|' + TempFila."No. Producto";
+            if not leidos.Contains(clave) then begin
+                leidos.Add(clave);
+                cStock.SinUbicarPorLote(TempFila."Cod. Almacen", TempFila."No. Producto", sinUbicar);
+                foreach loteStock in sinUbicar.Keys() do
+                    disponible.Set(clave + '|' + loteStock, sinUbicar.Get(loteStock));
+            end;
+
+            factor := cUM.FactorUM(TempFila."No. Producto", TempFila."Cod. Unidad Medida");
+            faltaBase := (TempFila."Cantidad Entrada" - TempFila."Cantidad Ya Ubicada") * factor;
+            quedaBase := 0;
+            if disponible.Get(clave + '|' + lote, quedaBase) then;
+            asignadoBase := faltaBase;
+            if asignadoBase > quedaBase then
+                asignadoBase := quedaBase;
+            if asignadoBase < 0 then
+                asignadoBase := 0;
+            disponible.Set(clave + '|' + lote, quedaBase - asignadoBase);
+
+            TempFila."Cantidad No Disponible" := 0;
+            if faltaBase > asignadoBase then
+                TempFila."Cantidad No Disponible" := Round((faltaBase - asignadoBase) / factor, 0.00001);
+            CalcularPendiente(TempFila);
+            if prm_SoloPendientes and (TempFila.Estado = TempFila.Estado::Ubicado) then
+                TempFila.Delete()
+            else
+                TempFila.Modify();
+        until TempFila.Next() = 0;
     end;
 
     /// <summary>
@@ -514,14 +579,14 @@ codeunit 51105 "Gestion Entradas SGA"
     end;
 
     /// <summary>
-    /// Registra las líneas de un reparto de "Ubicar producto" (ProponerReparto de Cod. "Gestion
+    /// Registra las líneas de un desglose de "Ubicar producto" (ProponerDesglose de Cod. "Gestion
     /// Ubicaciones SGA"): todas las que tengan ubicación confirmada y no estén ya ubicadas
     /// (prm_Linea = 0), o solo esa línea. Primero comprueba todas (TestFilaParaUbicar) y luego
-    /// registra, para no dejar el reparto a medias por un error en una línea. Cada línea entra
+    /// registra, para no dejar el desglose a medias por un error en una línea. Cada línea entra
     /// con el SSCC leído de su palé o, si no se ha leído, con uno nuevo. Devuelve lo que queda
-    /// sin ubicar del reparto, en unidad base.
+    /// sin ubicar del desglose, en unidad base.
     /// </summary>
-    procedure ConfirmarReparto(var TempLinea: Record "Linea Ubicacion SGA" temporary; prm_Linea: Integer): Decimal
+    procedure ConfirmarDesglose(var TempLinea: Record "Linea Ubicacion SGA" temporary; prm_Linea: Integer): Decimal
     var
         cContenido: Codeunit "Gestion Contenido SGA";
         lineas: List of [Integer];
@@ -852,9 +917,9 @@ codeunit 51105 "Gestion Entradas SGA"
             paleBase := prm_Fila.Pendiente();
 
         // Unidad en la que se ubica: el palé completo, en la de palé; el incompleto, entero, en
-        // cajas si son cajas exactas y si no en unidades. Es el único trozo del reparto con el
+        // cajas si son cajas exactas y si no en unidades. Es el único trozo del desglose con el
         // palé de la tarea.
-        cUM.Repartir(prm_Fila."No. Producto", paleBase, prm_Tarea."Cod. Pale Defecto", 1, TempTrozo);
+        cUM.Desglosar(prm_Fila."No. Producto", paleBase, prm_Tarea."Cod. Pale Defecto", 1, TempTrozo);
         if not TempTrozo.FindFirst() then begin
             prm_Aviso := StrSubstNo(EnsambladoYaUbicadoLbl, prm_Fila."No. Documento");
             exit(false);

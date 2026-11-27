@@ -189,7 +189,7 @@ table 51108 "Orden Picking SGA"
         key(Asignada; "Cod. Usuario Asignado", Estado)
         {
         }
-        key(Reparto; Estado, Prioridad, "No. Orden")
+        key(Asignacion; Estado, Prioridad, "No. Orden")
         {
         }
         key(Documento; "No. Documento Origen")

@@ -137,7 +137,7 @@ page 51117 "Ubicar Producto SGA"
                 field(PendienteUbicar; PendienteUbicar)
                 {
                     Caption = 'Pendiente de ubicar';
-                    ToolTip = 'Cantidad que queda por colocar, en la unidad de medida elegida: lo que hay en el almacén según Business Central menos lo que SGA ya tiene repartido en ubicaciones.';
+                    ToolTip = 'Cantidad que queda por colocar, en la unidad de medida elegida: lo que hay en el almacén según Business Central menos lo que SGA ya tiene en ubicaciones.';
                     ApplicationArea = All;
                     Editable = false;
                     DecimalPlaces = 0 : 5;
@@ -146,7 +146,7 @@ page 51117 "Ubicar Producto SGA"
                 field(DesglosePendiente; DesglosePendiente)
                 {
                     Caption = 'Equivale a';
-                    ToolTip = 'Lo pendiente repartido en palé por defecto, unidad de venta y unidad base. Por ejemplo, 690 botellas con palé de 540 y CAJA12 son 1 palé, 12 CAJA12 y 6 botellas.';
+                    ToolTip = 'Lo pendiente desglosado en palé por defecto, unidad de venta y unidad base. Por ejemplo, 690 botellas con palé de 540 y CAJA12 son 1 palé, 12 CAJA12 y 6 botellas.';
                     ApplicationArea = All;
                     Editable = false;
                     Style = StrongAccent;
@@ -197,7 +197,7 @@ page 51117 "Ubicar Producto SGA"
             action(UsarPendiente)
             {
                 Caption = 'Ubicar todo lo pendiente';
-                ToolTip = 'Pone como cantidad todo lo que queda por ubicar del producto y lo reparte: cada palé a un hueco y el resto junto a otro, primero en almacenamiento y luego en picking.';
+                ToolTip = 'Pone como cantidad todo lo que queda por ubicar del producto y lo desglosa: cada palé a un hueco y el resto junto a otro, primero en almacenamiento y luego en picking.';
                 ApplicationArea = All;
                 Image = AllLines;
 
@@ -215,7 +215,7 @@ page 51117 "Ubicar Producto SGA"
             action(Proponer)
             {
                 Caption = 'Proponer ubicación';
-                ToolTip = 'Reparte la cantidad en palés, unidades de venta y unidades sueltas, y propone un hueco para cada parte. El resultado sale en la tabla "Dónde dejarlo".';
+                ToolTip = 'Desglosa la cantidad en palés, unidades de venta y unidades sueltas, y propone un hueco para cada parte. El resultado sale en la tabla "Dónde dejarlo".';
                 ApplicationArea = All;
                 Image = Suggest;
 
@@ -406,7 +406,7 @@ page 51117 "Ubicar Producto SGA"
     end;
 
     /// <summary>
-    /// Proponer: el reparto y el hueco de cada parte los decide ProponerReparto de "Gestion
+    /// Proponer: el desglose y el hueco de cada parte los decide ProponerDesglose de "Gestion
     /// Ubicaciones SGA"; aquí se enseña el resultado. Si sale una sola línea con hueco, se
     /// pregunta directamente si ubicarla.
     /// </summary>
@@ -424,7 +424,7 @@ page 51117 "Ubicar Producto SGA"
             Error(MasQuePendienteErr, PendienteUbicar, UM);
 
         rConfig.ObtenerConfig();
-        cUbicaciones.ProponerReparto(rConfig."Estrategia Ubicacion", Almacen, Producto, Lote,
+        cUbicaciones.ProponerDesglose(rConfig."Estrategia Ubicacion", Almacen, Producto, Lote,
                                      cUM.EnBase(Producto, UM, Cantidad), TempPlan);
 
         CurrPage.Plan.Page.Cargar(TempPlan);
@@ -441,7 +441,7 @@ page 51117 "Ubicar Producto SGA"
     end;
 
     /// <summary>
-    /// Registra las líneas de la tabla (todas con prm_Linea = 0, o solo una) con ConfirmarReparto
+    /// Registra las líneas de la tabla (todas con prm_Linea = 0, o solo una) con ConfirmarDesglose
     /// de "Gestion Entradas SGA". Lo que queda sin ubicar pasa a ser la cantidad, en unidad
     /// base, para volver a proponerlo cuando haya sitio; la tabla se queda a la vista.
     /// </summary>
@@ -449,7 +449,7 @@ page 51117 "Ubicar Producto SGA"
     var
         cEntradas: Codeunit "Gestion Entradas SGA";
     begin
-        Cantidad := cEntradas.ConfirmarReparto(TempPlan, prm_Linea);
+        Cantidad := cEntradas.ConfirmarDesglose(TempPlan, prm_Linea);
         UM := cUM.UMBase(Producto);
         RecalcularPendiente();
         CurrPage.Plan.Page.Cargar(TempPlan);

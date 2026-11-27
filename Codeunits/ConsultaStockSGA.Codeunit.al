@@ -213,14 +213,16 @@ codeunit 51103 "Consulta Stock SGA"
     local procedure LeerStockYUbicado(prm_Almacen: Code[10]; prm_VistaProductos: Text; var prm_Stock: Record "Buffer Conciliacion SGA"; var prm_Ventana: Codeunit "Ventana Progreso SGA")
     var
         rItem: Record Item;
-        LeyendoStockLbl: Label 'Leyendo el stock y las ubicaciones del almacén';
-        LeyendoProductoLbl: Label 'Leyendo stock del producto %1', Comment = '%1 = nº de producto';
+        LeyendoStockLbl: Label 'Leyendo stock…';
+        LeyendoUbicadoLbl: Label 'Leyendo ubicaciones…';
+        LeyendoProductoLbl: Label 'Leyendo producto %1', Comment = '%1 = nº de producto';
     begin
         if prm_VistaProductos <> '' then
             rItem.SetView(prm_VistaProductos);
         if rItem.GetFilters() = '' then begin
             prm_Ventana.Fase(LeyendoStockLbl);
             AcumularStockPorLote('', prm_Almacen, prm_Stock);
+            prm_Ventana.Fase(LeyendoUbicadoLbl);
             AcumularContenidoUbicado('', prm_Almacen, prm_Stock);
             exit;
         end;
@@ -335,14 +337,15 @@ codeunit 51103 "Consulta Stock SGA"
 
     /// <summary>
     /// Lo que hay en stock y no está en ninguna ubicación, por producto y lote, en un
-    /// almacén. Deja en prm_Pendiente una línea por cada lote con algo sin ubicar (Diferencia,
-    /// en unidad base) y devuelve cuántas. prm_Pendiente tiene que ser temporal: se vacía entero,
+    /// almacén. Deja en prm_Pendiente una línea por cada lote con algo que ubicar a mano ("A
+    /// Ubicar" mayor que cero, en unidad base) y devuelve cuántas. prm_Pendiente tiene que ser temporal: se vacía entero,
     /// sin mirar el usuario, y la tabla real guarda la conciliación de todos.
     ///
     /// De lo sin ubicar se separa lo que está pendiente en "Ubicar recepciones" o "Ubicar
     /// ensamblados" (En Documentos): eso se ubica desde esas pantallas, que lo cuentan por su
     /// documento; si se ubicara por otro lado, lo volverían a pedir. Lo que queda (A Ubicar)
-    /// no tiene documento que lo reclame: restos de una carga inicial, ajustes, etc.
+    /// no tiene documento que lo reclame: restos de una carga inicial, ajustes, etc. Un lote que
+    /// solo espera en esas pantallas no sale.
     ///
     /// Solo cuenta los productos que SGA ubica (ProductoSGA) con existencias en el almacén. Con
     /// prm_EntradoDesde, de cada lote solo cuenta lo que queda de lo entrado desde esa fecha (lo
@@ -351,11 +354,14 @@ codeunit 51103 "Consulta Stock SGA"
     ///
     /// Si prm_VistaProductos (GetView de Item) trae filtros, solo se leen el stock y el contenido
     /// de los productos que los cumplen, uno a uno. Sin filtros, los de todo el almacén se leen de
-    /// una vez (dos consultas, no dos por producto). Las existencias de un producto son la suma de
-    /// sus lotes: lo que queda en los movimientos abiertos suma lo mismo que su Inventory.
+    /// una vez (dos consultas, no dos por producto), y lo que espera en recepciones y ensamblados
+    /// también, antes de revisar los lotes si alguno tiene algo sin ubicar (PrecargarEnDocumentos). Las existencias de
+    /// un producto son la suma de sus lotes: lo que queda en los movimientos abiertos suma lo
+    /// mismo que su Inventory. Cada línea lleva su Origen (OrigenEntrada).
     /// </summary>
     procedure CargarPendienteUbicar(prm_Almacen: Code[10]; prm_VistaProductos: Text; prm_EntradoDesde: Date; var prm_Pendiente: Record "Buffer Conciliacion SGA" temporary): Integer
     var
+        rItem: Record Item;
         TempStock: Record "Buffer Conciliacion SGA" temporary;
         TempEntradas: Record "Linea Ubicacion SGA" temporary;
         cEntradas: Codeunit "Gestion Entradas SGA";
@@ -365,38 +371,56 @@ codeunit 51103 "Consulta Stock SGA"
         productoCuenta: Boolean;
         suma: Decimal;
         lineas: Integer;
+        porRevisar: Integer;
+        revisados: Integer;
         PendienteNoTemporalErr: Label 'El pendiente de ubicar solo se calcula sobre una tabla temporal.';
         TituloLbl: Label 'Calculando lo pendiente de ubicar…';
-        ProductoLbl: Label 'Revisando lotes del producto %1', Comment = '%1 = nº de producto';
+        LeyendoDocumentosLbl: Label 'Leyendo recepciones y ensamblados…';
+        ProgresoLbl: Label 'Revisando %1 de %2', Comment = '%1 = lotes revisados, %2 = lotes con algo sin ubicar';
     begin
         if not prm_Pendiente.IsTemporary() then
             Error(PendienteNoTemporalErr);
         prm_Pendiente.Reset();
         prm_Pendiente.DeleteAll();
+        // Con todo el almacén, lo de recepciones y ensamblados se lee una vez, no lote a lote.
+        // Con productos filtrados se sigue lote a lote: son pocos y no compensa leerlo todo.
+        rItem.SetView(prm_VistaProductos);
+        UsarPrecarga := rItem.GetFilters() = '';
 
         // Se enseña en qué va: la lectura del stock (de todo el almacén o producto a producto) y
         // luego lote a lote.
         cVentana.Abrir(TituloLbl, 0);
         LeerStockYUbicado(prm_Almacen, prm_VistaProductos, TempStock, cVentana);
 
+        // Con el stock y lo ubicado ya leídos se sabe cuántos lotes tienen algo sin ubicar: la
+        // barra avanza por ellos, que son los que cuestan. Los que cuadran se saltan sin contar.
         if TempStock.FindSet() then
             repeat
                 suma := 0;
                 if existencias.Get(TempStock."No. Producto", suma) then;
                 existencias.Set(TempStock."No. Producto", suma + TempStock."Stock BC");
+                if TempStock.Diferencia > 0 then
+                    porRevisar += 1;
             until TempStock.Next() = 0;
-
-        // Por la clave primaria, que agrupa por producto (el buffer es de un solo usuario).
-        TempStock.SetFilter("Stock BC", '>0');
-        if not TempStock.FindSet() then begin
+        if porRevisar = 0 then begin
+            QuitarPrecarga();
             cVentana.Cerrar();
             exit(0);
         end;
-        cVentana.FijarTotal(TempStock.Count());
 
+        if UsarPrecarga then begin
+            cVentana.Fase(LeyendoDocumentosLbl);
+            PrecargarEnDocumentos(cEntradas, TempEntradas, prm_Almacen);
+        end;
+
+        // Por la clave primaria, que agrupa por producto (el buffer es de un solo usuario).
+        cVentana.FijarTotal(porRevisar);
+        TempStock.SetFilter(Diferencia, '>0');
+        TempStock.FindSet();
         producto := '';
         repeat
-            cVentana.Avanzar(StrSubstNo(ProductoLbl, TempStock."No. Producto"));
+            revisados += 1;
+            cVentana.Avanzar(StrSubstNo(ProgresoLbl, revisados, porRevisar));
             if TempStock."No. Producto" <> producto then begin
                 producto := TempStock."No. Producto";
                 productoCuenta := false;
@@ -406,7 +430,12 @@ codeunit 51103 "Consulta Stock SGA"
 
             if productoCuenta then begin
                 prm_Pendiente := TempStock;
-                if CalcularPendienteLote(cEntradas, TempEntradas, prm_Almacen, prm_EntradoDesde, prm_Pendiente) then begin
+                // Lo que solo espera en recepciones o ensamblados se ubica desde esas pantallas y
+                // no sale aquí: cada cosa, en una sola pantalla.
+                if CalcularPendienteLote(cEntradas, TempEntradas, prm_Almacen, prm_EntradoDesde, prm_Pendiente) and
+                   (prm_Pendiente."A Ubicar" > 0)
+                then begin
+                    prm_Pendiente.Origen := OrigenEntrada(producto, prm_Almacen, TempStock."No. Lote", prm_Pendiente."Documento Origen");
                     prm_Pendiente."Fecha Caducidad" := CaducidadLote(producto, TempStock."No. Lote");
                     prm_Pendiente.Desglose := CopyStr(cUM.Desglose(producto, prm_Pendiente."A Ubicar"), 1, MaxStrLen(prm_Pendiente.Desglose));
                     prm_Pendiente.Insert();
@@ -415,8 +444,68 @@ codeunit 51103 "Consulta Stock SGA"
             end;
         until TempStock.Next() = 0;
 
+        QuitarPrecarga();
         cVentana.Cerrar();
         exit(lineas);
+    end;
+
+    /// <summary>
+    /// Fin de CargarPendienteUbicar: lo precargado deja de valer (después se ubica y cambia), y
+    /// quien use esta instancia vuelve a mirar los documentos lote a lote.
+    /// </summary>
+    local procedure QuitarPrecarga()
+    begin
+        UsarPrecarga := false;
+        EnDocumentosPrecargado := false;
+        Clear(EnDocumentosPrecarga);
+    end;
+
+    /// <summary>
+    /// Lee una vez lo que espera en Ubicar recepciones y en Ubicar ensamblados en todo el
+    /// almacén (CargarEntradas, solo pendientes) y lo deja sumado en unidad base por origen,
+    /// producto y lote, con las mismas filas que daría CargarEntradasLote lote a lote. De los
+    /// ensamblados de un producto sin lotes de BC guarda además el total de todos sus lotes
+    /// propios: es lo que cuenta CargarEntradasLote con el lote en blanco.
+    /// </summary>
+    local procedure PrecargarEnDocumentos(var prm_Entradas: Codeunit "Gestion Entradas SGA"; var prm_Buffer: Record "Linea Ubicacion SGA" temporary; prm_Almacen: Code[10])
+    begin
+        Clear(EnDocumentosPrecarga);
+        PrecargarEnDocumentosOrigen(prm_Entradas, prm_Buffer, "Origen Mov. SGA"::Compra, prm_Almacen);
+        PrecargarEnDocumentosOrigen(prm_Entradas, prm_Buffer, "Origen Mov. SGA"::Produccion, prm_Almacen);
+        AlmacenPrecarga := prm_Almacen;
+        EnDocumentosPrecargado := true;
+    end;
+
+    local procedure PrecargarEnDocumentosOrigen(var prm_Entradas: Codeunit "Gestion Entradas SGA"; var prm_Buffer: Record "Linea Ubicacion SGA" temporary; prm_Origen: Enum "Origen Mov. SGA"; prm_Almacen: Code[10])
+    var
+        cantidadBase: Decimal;
+    begin
+        prm_Entradas.CargarEntradas(prm_Buffer, prm_Origen, 0D, 0D, prm_Almacen, true, -1, '');
+        if not prm_Buffer.FindSet() then
+            exit;
+        repeat
+            cantidadBase := prm_Buffer.Pendiente() * cUM.FactorUM(prm_Buffer."No. Producto", prm_Buffer."Cod. Unidad Medida");
+            SumarEnDocumentos(ClaveEnDocumentos(prm_Origen, prm_Buffer."No. Producto", prm_Buffer."No. Lote", false), cantidadBase);
+            if (prm_Origen = prm_Origen::Produccion) and not LoteEstandar(prm_Buffer."No. Producto") then
+                SumarEnDocumentos(ClaveEnDocumentos(prm_Origen, prm_Buffer."No. Producto", '', true), cantidadBase);
+        until prm_Buffer.Next() = 0;
+    end;
+
+    local procedure SumarEnDocumentos(prm_Clave: Text; prm_Cantidad: Decimal)
+    var
+        acumulado: Decimal;
+    begin
+        if EnDocumentosPrecarga.Get(prm_Clave, acumulado) then;
+        EnDocumentosPrecarga.Set(prm_Clave, acumulado + prm_Cantidad);
+    end;
+
+    /// <summary>
+    /// Clave de lo precargado en EnDocumentosPrecarga. prm_TodosLotes: el total de los lotes
+    /// propios de los ensamblados de un producto sin lotes de BC.
+    /// </summary>
+    local procedure ClaveEnDocumentos(prm_Origen: Enum "Origen Mov. SGA"; prm_Producto: Code[20]; prm_Lote: Code[50]; prm_TodosLotes: Boolean): Text
+    begin
+        exit(StrSubstNo('%1|%2|%3|%4', prm_Origen.AsInteger(), prm_TodosLotes, prm_Producto, prm_Lote));
     end;
 
     /// <summary>
@@ -511,46 +600,60 @@ codeunit 51103 "Consulta Stock SGA"
     end;
 
     /// <summary>
-    /// De dónde sale el "En Documentos" de una línea de Pendiente de ubicar: abre Ubicar
-    /// recepciones o Ubicar ensamblados con lo pendiente del producto en el almacén. Si el lote
-    /// está pendiente en los dos, pregunta cuál.
+    /// Origen de lo sin ubicar de un lote: "Quitado en SGA" si lo último que le ha pasado en SGA
+    /// es que se sacó de su ubicación sin destino (Vaciar, Quitar de la ubicación, recuento a la
+    /// baja) y no ha entrado nada en BC después; si no, el tipo de la última entrada de BC que le
+    /// queda abierta, con su nº de documento en prm_Documento (el albarán de compra, el
+    /// ensamblado, el diario…). En blanco si el origen es "Quitado en SGA" o no hay entrada.
     /// </summary>
-    procedure MostrarEnDocumentos(var prm_Linea: Record "Buffer Conciliacion SGA" temporary)
+    local procedure OrigenEntrada(prm_Producto: Code[20]; prm_Almacen: Code[10]; prm_Lote: Code[50]; var prm_Documento: Code[20]): Enum "Origen Pendiente SGA"
     var
-        TempEntradas: Record "Linea Ubicacion SGA" temporary;
-        cEntradas: Codeunit "Gestion Entradas SGA";
-        pEntradas: Page "Ubicar Entradas SGA";
-        origen: Enum "Origen Mov. SGA";
-        enCompra: Decimal;
-        enProduccion: Decimal;
-        NadaEnDocumentosMsg: Label 'Este lote no tiene nada pendiente en recepciones ni en ensamblados.';
-        OrigenesTxt: Label 'Recepciones de compra,Ensamblados';
-        ElegirOrigenLbl: Label 'El lote está pendiente en recepciones y en ensamblados. ¿Cuál quiere ver?';
+        rMovimiento: Record "Movimiento Ubicacion SGA";
+        rItemLedgEntry: Record "Item Ledger Entry";
+        hayEntradaBC: Boolean;
     begin
-        enCompra := PendienteEnDocumentos(cEntradas, TempEntradas, "Origen Mov. SGA"::Compra, prm_Linea."Cod. Almacen", prm_Linea);
-        enProduccion := PendienteEnDocumentos(cEntradas, TempEntradas, "Origen Mov. SGA"::Produccion, prm_Linea."Cod. Almacen", prm_Linea);
-        case true of
-            (enCompra > 0) and (enProduccion > 0):
-                case StrMenu(OrigenesTxt, 1, ElegirOrigenLbl) of
-                    1:
-                        origen := origen::Compra;
-                    2:
-                        origen := origen::Produccion;
-                    else
-                        exit;
-                end;
-            enCompra > 0:
-                origen := origen::Compra;
-            enProduccion > 0:
-                origen := origen::Produccion;
-            else begin
-                Message(NadaEnDocumentosMsg);
-                exit;
-            end;
-        end;
+        rItemLedgEntry.SetCurrentKey("Item No.", Open, "Variant Code", Positive, "Lot No.", "Serial No.", "Package No.");
+        rItemLedgEntry.SetRange("Item No.", prm_Producto);
+        rItemLedgEntry.SetRange(Open, true);
+        rItemLedgEntry.SetRange(Positive, true);
+        rItemLedgEntry.SetRange("Lot No.", prm_Lote);
+        rItemLedgEntry.SetRange("Location Code", prm_Almacen);
+        rItemLedgEntry.SetLoadFields("Entry Type", "Posting Date", "Document No.");
+        hayEntradaBC := rItemLedgEntry.FindLast();
+        prm_Documento := '';
 
-        pEntradas.Preparar(origen, prm_Linea."Cod. Almacen", prm_Linea."No. Producto");
-        pEntradas.RunModal();
+        rMovimiento.SetCurrentKey("No. Producto", "No. Lote", "Fecha Registro");
+        rMovimiento.SetRange("No. Producto", prm_Producto);
+        if prm_Lote <> '' then
+            rMovimiento.SetRange("No. Lote", prm_Lote);
+        rMovimiento.SetRange("Cod. Almacen", prm_Almacen);
+        rMovimiento.SetLoadFields(Origen, "Cod. Bin Destino", "Fecha Registro");
+        if rMovimiento.FindLast() then
+            if (rMovimiento."Cod. Bin Destino" = '') and (rMovimiento.Origen in [rMovimiento.Origen::Manual, rMovimiento.Origen::Recuento]) then
+                if (not hayEntradaBC) or (rMovimiento."Fecha Registro" >= rItemLedgEntry."Posting Date") then
+                    exit("Origen Pendiente SGA"::"Quitado en SGA");
+
+        if not hayEntradaBC then
+            exit("Origen Pendiente SGA"::" ");
+        prm_Documento := rItemLedgEntry."Document No.";
+        // Es una entrada (Positive): una venta o un consumo en positivo son su devolución.
+        case rItemLedgEntry."Entry Type" of
+            rItemLedgEntry."Entry Type"::Purchase:
+                exit("Origen Pendiente SGA"::Compra);
+            rItemLedgEntry."Entry Type"::Sale:
+                exit("Origen Pendiente SGA"::"Devolucion Venta");
+            rItemLedgEntry."Entry Type"::"Positive Adjmt.", rItemLedgEntry."Entry Type"::"Negative Adjmt.":
+                exit("Origen Pendiente SGA"::Ajuste);
+            rItemLedgEntry."Entry Type"::Transfer:
+                exit("Origen Pendiente SGA"::Traspaso);
+            rItemLedgEntry."Entry Type"::"Assembly Output":
+                exit("Origen Pendiente SGA"::Ensamblado);
+            rItemLedgEntry."Entry Type"::Output:
+                exit("Origen Pendiente SGA"::Produccion);
+            rItemLedgEntry."Entry Type"::Consumption, rItemLedgEntry."Entry Type"::"Assembly Consumption":
+                exit("Origen Pendiente SGA"::"Devolucion Consumo");
+        end;
+        exit("Origen Pendiente SGA"::Otro);
     end;
 
     /// <summary>
@@ -586,11 +689,21 @@ codeunit 51103 "Consulta Stock SGA"
     /// Lo que queda por ubicar de un lote (producto y lote de prm_Lote), en unidad
     /// base, en las pantallas de entradas de ese origen (recepciones o ensamblados), desde la
     /// fecha de inicio de SGA. Lo de documentos anteriores queda en "A Ubicar": ya es stock de BC.
+    /// Dentro de CargarPendienteUbicar sale de lo precargado del almacén (PrecargarEnDocumentos).
     /// </summary>
     local procedure PendienteEnDocumentos(var prm_Entradas: Codeunit "Gestion Entradas SGA"; var prm_Buffer: Record "Linea Ubicacion SGA" temporary; prm_Origen: Enum "Origen Mov. SGA"; prm_Almacen: Code[10]; var prm_Lote: Record "Buffer Conciliacion SGA" temporary): Decimal
     var
         total: Decimal;
+        todosLotes: Boolean;
     begin
+        if UsarPrecarga then begin
+            if (not EnDocumentosPrecargado) or (AlmacenPrecarga <> prm_Almacen) then
+                PrecargarEnDocumentos(prm_Entradas, prm_Buffer, prm_Almacen);
+            todosLotes := (prm_Origen = prm_Origen::Produccion) and (prm_Lote."No. Lote" = '') and not LoteEstandar(prm_Lote."No. Producto");
+            if EnDocumentosPrecarga.Get(ClaveEnDocumentos(prm_Origen, prm_Lote."No. Producto", prm_Lote."No. Lote", todosLotes), total) then;
+            exit(total);
+        end;
+
         prm_Entradas.CargarEntradasLote(prm_Buffer, prm_Origen, prm_Almacen, prm_Lote."No. Producto", prm_Lote."No. Lote");
         prm_Buffer.Reset();
         if prm_Buffer.FindSet() then
@@ -633,6 +746,27 @@ codeunit 51103 "Consulta Stock SGA"
                 prm_UbicadoBase += TempStock."Stock SGA";
                 if CalcularPendienteLote(cEntradas, TempEntradas, prm_Almacen, rConfig."Fecha Inicio SGA", TempStock) then
                     pendiente += TempStock."A Ubicar";
+            until TempStock.Next() = 0;
+    end;
+
+    /// <summary>
+    /// Lo que de verdad queda sin ubicar de cada lote de un producto en un almacén, en unidad
+    /// base: su stock de BC (ya sin lo consumido o vendido) menos lo que hay en ubicaciones. Solo
+    /// los lotes con algo sin ubicar. Un producto sin lotes de BC va con el lote en blanco, por
+    /// el total. Lo usa Cod. "Gestion Entradas SGA" para que una entrada no pida ubicar lo que
+    /// ya no está.
+    /// </summary>
+    procedure SinUbicarPorLote(prm_Almacen: Code[10]; prm_Producto: Code[20]; var prm_Lotes: Dictionary of [Code[50], Decimal])
+    var
+        TempStock: Record "Buffer Conciliacion SGA" temporary;
+    begin
+        Clear(prm_Lotes);
+        AcumularStockPorLote(prm_Producto, prm_Almacen, TempStock);
+        AcumularContenidoUbicado(prm_Producto, prm_Almacen, TempStock);
+        TempStock.SetFilter(Diferencia, '>0');
+        if TempStock.FindSet() then
+            repeat
+                prm_Lotes.Add(TempStock."No. Lote", TempStock.Diferencia);
             until TempStock.Next() = 0;
     end;
 
@@ -708,6 +842,12 @@ codeunit 51103 "Consulta Stock SGA"
     var
         // Una instancia para todo el proceso: guarda lo leído de cada producto.
         cUM: Codeunit "Unidades Producto SGA";
+        // Solo durante CargarPendienteUbicar: lo pendiente en recepciones y ensamblados de todo
+        // el almacén, leído una vez (PrecargarEnDocumentos), en unidad base.
+        EnDocumentosPrecarga: Dictionary of [Text, Decimal];
+        AlmacenPrecarga: Code[10];
+        UsarPrecarga: Boolean;
+        EnDocumentosPrecargado: Boolean;
         // Lo ya leído en LoteEstandar: si cada producto lleva lote de BC.
         LotesEstandar: Dictionary of [Code[20], Boolean];
         // Lo ya leído en CaducidadLote, por "producto|lote".

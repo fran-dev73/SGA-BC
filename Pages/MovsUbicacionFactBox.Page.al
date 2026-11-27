@@ -3,6 +3,8 @@ namespace AntonioNadal.SGA;
 /// <summary>
 /// Page Movs. Ubicacion FactBox (ID 51110).
 /// Factbox con los últimos movimientos de ubicación, del más reciente al más antiguo.
+/// Se filtra con el SubPageLink de la página que lo contiene o, para una ubicación (entradas
+/// y salidas), con MostrarUbicacion.
 /// </summary>
 page 51110 "Movs. Ubicacion FactBox"
 {
@@ -78,10 +80,14 @@ page 51110 "Movs. Ubicacion FactBox"
                 var
                     rMovimiento: Record "Movimiento Ubicacion SGA";
                 begin
-                    // Los filtros del enlace con la página que contiene el FactBox van en el grupo 4.
-                    Rec.FilterGroup(4);
-                    rMovimiento.CopyFilters(Rec);
-                    Rec.FilterGroup(0);
+                    if PorUbicacion then
+                        rMovimiento.FiltrarUbicacion(AlmacenFiltro, UbicacionFiltro)
+                    else begin
+                        // Los filtros del enlace con la página que contiene el FactBox van en el grupo 4.
+                        Rec.FilterGroup(4);
+                        rMovimiento.CopyFilters(Rec);
+                        Rec.FilterGroup(0);
+                    end;
                     Page.Run(Page::"Movs. Ubicacion SGA", rMovimiento);
                 end;
             }
@@ -90,9 +96,25 @@ page 51110 "Movs. Ubicacion FactBox"
 
     var
         RecorridoTexto: Text;
+        AlmacenFiltro: Code[10];
+        UbicacionFiltro: Code[20];
+        PorUbicacion: Boolean;
 
     trigger OnAfterGetRecord()
     begin
         RecorridoTexto := Rec.Recorrido();
+    end;
+
+    /// <summary>
+    /// Enseña los movimientos de entrada y de salida de una ubicación. La página que contiene
+    /// el FactBox lo llama al cambiar de registro, en lugar de enlazarlo con SubPageLink.
+    /// </summary>
+    procedure MostrarUbicacion(prm_Almacen: Code[10]; prm_Ubicacion: Code[20])
+    begin
+        PorUbicacion := true;
+        AlmacenFiltro := prm_Almacen;
+        UbicacionFiltro := prm_Ubicacion;
+        Rec.FiltrarUbicacion(prm_Almacen, prm_Ubicacion);
+        CurrPage.Update(false);
     end;
 }

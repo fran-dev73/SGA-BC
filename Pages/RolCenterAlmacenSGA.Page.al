@@ -25,7 +25,7 @@ page 51112 "Rol Center Almacen SGA"
     {
         area(RoleCenter)
         {
-            // Directamente en el área, sin grupo: dentro de un grupo las pilas no se reparten
+            // Directamente en el área, sin grupo: dentro de un grupo las pilas no se distribuyen
             // a lo ancho de la pantalla y obligan a desplazarse.
             part(Cues; "Cue SGA")
             {
@@ -101,7 +101,7 @@ page 51112 "Rol Center Almacen SGA"
                 action(UbicarEnsamblados)
                 {
                     Caption = 'Ubicar ensamblados';
-                    ToolTip = 'Reparte entre huecos lo que ha salido de los ensamblados de un día.';
+                    ToolTip = 'Ubica en huecos lo que ha salido de los ensamblados de un día.';
                     ApplicationArea = All;
                     Image = Warehouse;
                     RunObject = page "Ubicar Entradas SGA";
@@ -118,7 +118,7 @@ page 51112 "Rol Center Almacen SGA"
                 action(UbicarRecepciones)
                 {
                     Caption = 'Ubicar recepciones';
-                    ToolTip = 'Reparte entre huecos lo que ha llegado en las recepciones de compra de un día.';
+                    ToolTip = 'Ubica en huecos lo que ha llegado en las recepciones de compra de un día.';
                     ApplicationArea = All;
                     Image = Warehouse;
                     RunObject = page "Ubicar Entradas SGA";
@@ -135,7 +135,7 @@ page 51112 "Rol Center Almacen SGA"
                 action(AsignarPicking)
                 {
                     Caption = 'Asignar órdenes de picking';
-                    ToolTip = 'Reparte las órdenes de picking entre los preparadores y fija su prioridad.';
+                    ToolTip = 'Asigna las órdenes de picking a los preparadores y fija su prioridad.';
                     ApplicationArea = All;
                     Image = Warehouse;
                     RunObject = page "Asignar Ordenes Picking SGA";
@@ -296,7 +296,7 @@ page 51112 "Rol Center Almacen SGA"
                 action(CargaInicial)
                 {
                     Caption = 'Carga inicial de contenido';
-                    ToolTip = 'Reparte el stock que ya existe en BC entre las ubicaciones. Conviene lanzarlo primero en simulación.';
+                    ToolTip = 'Ubica en los huecos el stock que ya existe en BC. Conviene lanzarlo primero en simulación.';
                     ApplicationArea = All;
                     Image = Import;
                     RunObject = report "Carga Inicial Contenido SGA";

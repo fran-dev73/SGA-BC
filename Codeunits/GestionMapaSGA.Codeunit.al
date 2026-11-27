@@ -1,5 +1,7 @@
 namespace AntonioNadal.SGA;
 
+using Microsoft.Inventory.Item;
+
 /// <summary>
 /// Codeunit Gestion Mapa SGA (ID 51102).
 /// Construcción y renderizado del mapa visual de almacén sobre el Bin estándar.
@@ -366,6 +368,7 @@ codeunit 51102 "Gestion Mapa SGA"
             linea.Add('u', prm_Contenido."Cod. Unidad Medida");
         end;
         linea.Add('x', prm_Contenido.Bloqueado);
+        linea.Add('gi', prm_Contenido."Grupo IIEE");
         // Tipo de palé del producto (el de su ficha) y cuánto lleva en la misma unidad
         // que la cantidad, para que la ficha diga "45 CAJA12 · PALE (45 CAJA12/palé)".
         linea.Add('g', umPale);
@@ -507,6 +510,32 @@ codeunit 51102 "Gestion Mapa SGA"
         ClasesAlmacen := prm_Almacen;
         ClasesCalculo := noCalculo;
         ClasesLeidas := true;
+    end;
+
+    /// <summary>
+    /// Los Grupos IIEE de los productos que SGA ubica, sin repetir y ordenados, en un array JSON
+    /// para el desplegable del mapa 3D. No hay tabla de grupos: un grupo existe en cuanto un
+    /// producto lo lleva en su ficha, aunque aún no esté en ninguna ubicación.
+    /// </summary>
+    procedure GruposIIEEJson() resultado: Text
+    var
+        rItem: Record Item;
+        cStock: Codeunit "Consulta Stock SGA";
+        grupos: List of [Text];
+        lista: JsonArray;
+        grupo: Text;
+    begin
+        cStock.FiltrarProductosSGA(rItem);
+        rItem.SetFilter("Grupo IIEE", '<>%1', '');
+        rItem.SetLoadFields("Grupo IIEE");
+        if rItem.FindSet() then
+            repeat
+                if not grupos.Contains(rItem."Grupo IIEE") then
+                    grupos.Add(rItem."Grupo IIEE");
+            until rItem.Next() = 0;
+        foreach grupo in grupos do
+            lista.Add(grupo);
+        lista.WriteTo(resultado);
     end;
 
     var

@@ -12,7 +12,9 @@ page 51101 "Ficha Ubicacion SGA"
     ApplicationArea = All;
     // Alta y baja a mano desde la lista abierta en Configuración: al crear se crea también su
     // ubicación de BC y al eliminar se elimina (OnInsert y OnDelete de la tabla). Abierta desde
-    // Consultas va en modo Ver.
+    // Consultas va en modo Ver. Eliminar es la acción propia: comprueba que esté vacía antes de
+    // pedir confirmación.
+    DeleteAllowed = false;
 
     layout
     {
@@ -164,10 +166,8 @@ page 51101 "Ficha Ubicacion SGA"
         {
             part(MovimientosFactBox; "Movs. Ubicacion FactBox")
             {
-                Caption = 'Últimas entradas en la ubicación';
+                Caption = 'Últimos movimientos de la ubicación';
                 ApplicationArea = All;
-                SubPageLink = "Cod. Almacen" = field("Cod. Almacen"),
-                              "Cod. Bin Destino" = field("Cod. Bin");
             }
         }
     }
@@ -232,6 +232,25 @@ page 51101 "Ficha Ubicacion SGA"
                         CurrPage.Update(false);
                 end;
             }
+            action(Eliminar)
+            {
+                Caption = 'Eliminar';
+                ToolTip = 'Elimina esta ubicación. Solo se puede eliminar vacía.';
+                ApplicationArea = All;
+                Image = Delete;
+                Enabled = Modificable;
+
+                trigger OnAction()
+                var
+                    rUbicacion: Record "Ubicacion SGA";
+                    cUbicaciones: Codeunit "Gestion Ubicaciones SGA";
+                begin
+                    rUbicacion := Rec;
+                    rUbicacion.SetRecFilter();
+                    if cUbicaciones.EliminarConConfirmacion(rUbicacion) then
+                        CurrPage.Close();
+                end;
+            }
         }
         area(Promoted)
         {
@@ -243,6 +262,9 @@ page 51101 "Ficha Ubicacion SGA"
                 {
                 }
                 actionref(VaciarUbicacion_Promoted; VaciarUbicacion)
+                {
+                }
+                actionref(Eliminar_Promoted; Eliminar)
                 {
                 }
             }
@@ -268,6 +290,7 @@ page 51101 "Ficha Ubicacion SGA"
         // "Lineas Contenido" ya lo calcula la página: está en la ficha.
         EsVacia := Rec."Lineas Contenido" = 0;
         Modificable := CurrPage.Editable();
+        CurrPage.MovimientosFactBox.Page.MostrarUbicacion(Rec."Cod. Almacen", Rec."Cod. Bin");
     end;
 
     trigger OnNewRecord(BelowxRec: Boolean)

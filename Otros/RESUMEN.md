@@ -23,19 +23,19 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 
 | Flujo | En una frase |
 |---|---|
-| Puesta en marcha | Se generan las ubicaciones con tipo y capacidad, se imprimen sus etiquetas y se reparte el stock de BC con la carga inicial (simulando antes). |
+| Puesta en marcha | Se generan las ubicaciones con tipo y capacidad, se imprimen sus etiquetas y se ubica el stock de BC con la carga inicial (simulando antes). |
 | Recepción de compra | Tras registrar el albarán, *Ubicar recepciones* propone un hueco por línea y el operario confirma. |
 | Producción | *Imprimir y ubicar palés* ubica cada palé al imprimir su etiqueta; *Ubicar ensamblados* recoge lo que falte. |
 | Venta | Oficina envía el pedido a picking, el preparador recoge línea a línea y lo deja en la playa de la orden (una por defecto, cambiable antes de empezar), y la cantidad a enviar y los lotes pasan solos al pedido. |
 | PDA | En la app móvil de BC, con el rol *Preparador SGA (PDA)*: lee la ubicación de la etiqueta del hueco y la línea se confirma sola. |
-| Reparto del trabajo | Un responsable asigna órdenes y prioridades; los carretilleros reciben las reposiciones y los preparadores los pedidos. |
+| Asignación del trabajo | Un responsable asigna órdenes y prioridades; los carretilleros reciben las reposiciones y los preparadores los pedidos. |
 | Control | La conciliación compara cada día ubicaciones contra stock de BC; las diferencias se corrigen con recuento o regularización. |
 
 ## Cómo se decide dónde va la mercancía
 
 - Cada ubicación es de **Almacenamiento** (reserva), **Picking** (de donde se prepara) o **sin tipo** (muelles, ajustes: nunca se proponen).
 - Lo que entra va **primero a almacenamiento**; a picking solo si no queda sitio.
-- La capacidad se mide en **palés**, con el palé por defecto de cada producto. Una cantidad se reparte en palés completos, cada uno a su hueco, y un resto.
+- La capacidad se mide en **palés**, con el palé por defecto de cada producto. Una cantidad se desglosa en palés completos, cada uno a su hueco, y un resto.
 - **Todo palé lleva su SSCC**: el de su etiqueta (proveedor o producción) o uno nuevo si no la trae. Las cajas sueltas siguen siendo de su palé aunque cambien de hueco.
 - Dentro de cada tipo, el orden lo da la **estrategia** de la configuración. Para producción, el **primer hueco vacío** siguiendo el recorrido; para compras, la casa del producto, si no junto a lo que ya hay y si no el primer hueco libre.
 - Al recoger se coge primero lo que antes caduca, y lo que no tiene caducidad al final (FEFO, configurable), palés enteros de almacenamiento si el pedido llega a un palé, y lo demás de picking.
@@ -57,7 +57,7 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 - Entradas: recepciones de compra, ensamblados y palés de la línea.
 - Picking de venta completo: envío, asignación, prioridades, preparación, lectura de ubicación y paso al pedido.
 - Picking con PDA: escáner integrado en la app móvil de BC, confirmación de la línea al leer la ubicación y rol propio.
-- Reposiciones y reparto entre preparadores y carretilleros.
+- Reposiciones y asignación a preparadores y carretilleros.
 - Consultas, mapa, mapa 3D con traslados arrastrando, conciliación, recuento y análisis ABC.
 
 **Pendiente de probar en sandbox**:

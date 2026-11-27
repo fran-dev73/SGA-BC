@@ -2,18 +2,19 @@ namespace AntonioNadal.SGA;
 
 using Microsoft.Inventory.Item;
 using Microsoft.Inventory.Location;
-using System.Utilities;
 
 /// <summary>
 /// Page Pendiente Ubicar SGA (ID 51131).
-/// Lo que hay en stock y no está en ninguna ubicación, lote a lote, para ubicarlo: uno a uno a
-/// mano (abre "Ubicar producto" con todo puesto) o varios a la vez (reparto por huecos libres,
-/// como la carga inicial, con el resultado y el motivo de lo que no quepa).
+/// Lo que hay en stock y no está en ninguna ubicación, lote a lote y con su origen, para
+/// ubicarlo: uno a uno a mano (abre "Ubicar producto" con todo puesto) o varios a la vez
+/// (ubicación por huecos libres, como la carga inicial, con el resultado y el motivo de lo que no
+/// quepa).
 ///
-/// No se calcula al abrir ni al cambiar la cabecera: se ponen almacén, productos y clase de
-/// artículo y se pulsa Calcular. Sin productos ni clase revisa todo el almacén, tras confirmarlo. No lanza la conciliación. De lo sin ubicar separa lo que está
-/// pendiente en "Ubicar recepciones" o "Ubicar ensamblados": eso no se ubica desde aquí, para que
-/// esas pantallas no lo vuelvan a pedir (ver CargarPendienteUbicar de "Consulta Stock SGA").
+/// Se calcula al abrir, con todo el almacén por defecto, y otra vez al cambiar la cabecera
+/// (almacén, productos o clase de artículo), que solo acota. No lanza la conciliación. De lo sin
+/// ubicar separa lo que está pendiente en "Ubicar recepciones" o "Ubicar ensamblados": eso no se
+/// ubica desde aquí, para que esas pantallas no lo vuelvan a pedir (ver CargarPendienteUbicar de
+/// "Consulta Stock SGA").
 /// </summary>
 page 51131 "Pendiente Ubicar SGA"
 {
@@ -28,7 +29,7 @@ page 51131 "Pendiente Ubicar SGA"
     ModifyAllowed = false;
     DeleteAllowed = false;
     AboutTitle = 'Pendiente de ubicar';
-    AboutText = 'Stock que no está en ninguna ubicación. "Ubicar" abre Ubicar producto con la línea ya puesta; "Ubicar seleccionadas" busca hueco para varias a la vez y enseña lo que no cabe y por qué. Lo que está pendiente en recepciones o ensamblados se ubica desde esas pantallas.';
+    AboutText = 'Stock que no está en ninguna ubicación, con su origen. "Ubicar" abre Ubicar producto con la línea ya puesta; "Ubicar seleccionadas" busca hueco para varias a la vez y enseña lo que no cabe y por qué. Lo que está pendiente en recepciones o ensamblados se ubica desde esas pantallas.';
 
     layout
     {
@@ -47,7 +48,7 @@ page 51131 "Pendiente Ubicar SGA"
 
                     trigger OnValidate()
                     begin
-                        FiltroCambiado();
+                        Recalcular();
                     end;
                 }
                 field(FiltroProductos; FiltroProductos)
@@ -69,7 +70,7 @@ page 51131 "Pendiente Ubicar SGA"
 
                     trigger OnValidate()
                     begin
-                        FiltroCambiado();
+                        Recalcular();
                     end;
                 }
                 field(FiltroClase; FiltroClase)
@@ -81,7 +82,7 @@ page 51131 "Pendiente Ubicar SGA"
 
                     trigger OnValidate()
                     begin
-                        FiltroCambiado();
+                        Recalcular();
                     end;
                 }
                 field(Resumen; Resumen)
@@ -114,6 +115,14 @@ page 51131 "Pendiente Ubicar SGA"
                     Caption = 'Lote';
                     ToolTip = 'Lote del stock sin ubicar.';
                 }
+                field(Origen; Rec.Origen)
+                {
+                    ApplicationArea = All;
+                }
+                field("Documento Origen"; Rec."Documento Origen")
+                {
+                    ApplicationArea = All;
+                }
                 field("Fecha Caducidad"; Rec."Fecha Caducidad")
                 {
                     ApplicationArea = All;
@@ -121,36 +130,32 @@ page 51131 "Pendiente Ubicar SGA"
                 field("A Ubicar"; Rec."A Ubicar")
                 {
                     ApplicationArea = All;
+                    Caption = 'Cantidad a ubicar';
+                    ToolTip = 'Lo que hay que ubicar desde esta pantalla, en unidad base. Si parte del lote espera en Ubicar recepciones o Ubicar ensamblados, esa parte no cuenta: se ubica desde allí.';
                     Style = Strong;
+                }
+                field("Unidad Medida Base"; Rec."Unidad Medida Base")
+                {
+                    ApplicationArea = All;
+                    Caption = 'Unidad';
                 }
                 field(Desglose; Rec.Desglose)
                 {
                     ApplicationArea = All;
-                }
-                field("En Documentos"; Rec."En Documentos")
-                {
-                    ApplicationArea = All;
-                    StyleExpr = EstiloDocumentos;
-
-                    trigger OnDrillDown()
-                    var
-                        cStock: Codeunit "Consulta Stock SGA";
-                    begin
-                        cStock.MostrarEnDocumentos(Rec);
-                        Recalcular();
-                    end;
                 }
                 field(Pendiente; Rec.Diferencia)
                 {
                     ApplicationArea = All;
                     Caption = 'Sin ubicar';
                     ToolTip = 'Stock de BC que no está en ninguna ubicación: Stock BC menos Ubicado. Si SGA aún no ha movido nunca el lote, sin pasar de lo que ha recibido desde la fecha de inicio de SGA (lo anterior es de la carga inicial).';
+                    Visible = false;
                 }
                 field("Stock BC"; Rec."Stock BC")
                 {
                     ApplicationArea = All;
                     Caption = 'Stock BC';
                     ToolTip = 'Existencias del lote en BC, en el almacén. Pulse para ver los movimientos de producto abiertos de los que sale.';
+                    Visible = false;
 
                     trigger OnDrillDown()
                     var
@@ -164,6 +169,7 @@ page 51131 "Pendiente Ubicar SGA"
                     ApplicationArea = All;
                     Caption = 'Ubicado';
                     ToolTip = 'Lo que ya está en ubicaciones de SGA. Pulse para ver en qué ubicaciones está el lote.';
+                    Visible = false;
 
                     trigger OnDrillDown()
                     var
@@ -171,18 +177,6 @@ page 51131 "Pendiente Ubicar SGA"
                     begin
                         cStock.ConsultarUbicacionesProducto(Rec."No. Producto", Rec."Cod. Almacen", Rec."No. Lote");
                     end;
-                }
-                field("Unidad Medida Base"; Rec."Unidad Medida Base")
-                {
-                    ApplicationArea = All;
-                    Caption = 'Unidad base';
-                }
-                field("Cod. Almacen"; Rec."Cod. Almacen")
-                {
-                    ApplicationArea = All;
-                    Caption = 'Almacén';
-                    ToolTip = 'Almacén del stock.';
-                    Visible = false;
                 }
             }
         }
@@ -202,10 +196,10 @@ page 51131 "Pendiente Ubicar SGA"
                 trigger OnAction()
                 var
                     pUbicar: Page "Ubicar Producto SGA";
-                    SoloEnDocumentosErr: Label 'Lo sin ubicar de este lote está pendiente en recepciones o ensamblados: ubíquelo desde "Ubicar recepciones" o "Ubicar ensamblados".';
+                    SinLineaErr: Label 'No hay nada pendiente de ubicar.';
                 begin
                     if Rec."A Ubicar" <= 0 then
-                        Error(SoloEnDocumentosErr);
+                        Error(SinLineaErr);
                     pUbicar.Preparar(Rec."Cod. Almacen", Rec."No. Producto", Rec."No. Lote", Rec."A Ubicar");
                     pUbicar.RunModal();
                     Recalcular();
@@ -225,22 +219,13 @@ page 51131 "Pendiente Ubicar SGA"
             }
             action(Actualizar)
             {
-                Caption = 'Calcular';
-                ToolTip = 'Calcula lo que está sin ubicar con el almacén, los productos y la clase de artículo de la cabecera. Sin productos ni clase de artículo, pregunta si revisar todo el almacén.';
+                Caption = 'Actualizar';
+                ToolTip = 'Vuelve a calcular lo que está sin ubicar, con el almacén, los productos y la clase de artículo de la cabecera.';
                 ApplicationArea = All;
-                Image = Calculate;
+                Image = Refresh;
 
                 trigger OnAction()
-                var
-                    cConfirmMgt: Codeunit "Confirm Management";
-                    AlmacenObligatorioErr: Label 'Indique el almacén.';
-                    TodoAlmacenQst: Label 'No ha indicado productos ni clase de artículo: se revisará todo el almacén y puede tardar. ¿Continuar?';
                 begin
-                    if FiltroAlmacen = '' then
-                        Error(AlmacenObligatorioErr);
-                    if (FiltroProductos = '') and (FiltroClase = FiltroClase::Todas) then
-                        if not cConfirmMgt.GetResponseOrDefault(TodoAlmacenQst, false) then
-                            exit;
                     Recalcular();
                 end;
             }
@@ -292,32 +277,36 @@ page 51131 "Pendiente Ubicar SGA"
         // el de aquí menos uno.
         FiltroClase: Option Todas,"Mat. Prima",Granel,"Prod. Propio","Prod. Externo";
         Resumen: Text;
-        EstiloDocumentos: Text;
 
     trigger OnOpenPage()
     var
         rConfig: Record "Config. SGA";
     begin
         FiltroAlmacen := rConfig.AlmacenODefecto('');
-        FiltroCambiado();
+        Recalcular();
     end;
 
-    trigger OnAfterGetRecord()
-    begin
-        EstiloDocumentos := Rec.EstiloEnDocumentos();
-    end;
-
+    /// <summary>
+    /// Calcula con la cabecera lo que está sin ubicar, deja el resumen y vuelve a pintar.
+    /// </summary>
     local procedure Recalcular()
     var
         rItem: Record Item;
         rConfig: Record "Config. SGA";
         cStock: Codeunit "Consulta Stock SGA";
         numLineas: Integer;
-        aUbicar: Decimal;
-        enDocumentos: Decimal;
-        ResumenLbl: Label '%1 lotes con algo sin ubicar: %2 unidades a ubicar desde aquí y %3 pendientes en recepciones o ensamblados.', Comment = '%1 = lotes, %2 = unidades a ubicar aquí, %3 = unidades en documentos';
+        ResumenLbl: Label '%1 lotes, %2 unidades a ubicar.', Comment = '%1 = lotes, %2 = unidades a ubicar';
         TodoUbicadoLbl: Label 'Todo el stock revisado está ubicado.';
+        IndiqueAlmacenLbl: Label 'Indique el almacén.';
     begin
+        if FiltroAlmacen = '' then begin
+            Rec.Reset();
+            Rec.DeleteAll();
+            Resumen := IndiqueAlmacenLbl;
+            CurrPage.Update(false);
+            exit;
+        end;
+
         // CargarPendienteUbicar vacía Rec antes de llenarlo.
         rItem.SetFilter("No.", FiltroProductos);
         if FiltroClase <> FiltroClase::Todas then
@@ -325,33 +314,17 @@ page 51131 "Pendiente Ubicar SGA"
         rConfig.ObtenerConfig();
         numLineas := cStock.CargarPendienteUbicar(FiltroAlmacen, rItem.GetView(), rConfig."Fecha Inicio SGA", Rec);
         Rec.Reset();
-        Rec.CalcSums("A Ubicar", "En Documentos");
-        aUbicar := Rec."A Ubicar";
-        enDocumentos := Rec."En Documentos";
+        Rec.CalcSums("A Ubicar");
         if numLineas = 0 then
             Resumen := TodoUbicadoLbl
         else
-            Resumen := StrSubstNo(ResumenLbl, numLineas, aUbicar, enDocumentos);
+            Resumen := StrSubstNo(ResumenLbl, numLineas, Rec."A Ubicar");
         if Rec.FindFirst() then;
         CurrPage.Update(false);
     end;
 
     /// <summary>
-    /// Al abrir o al cambiar un filtro de la cabecera no se calcula: se vacían las líneas, que ya
-    /// no corresponden a los filtros, hasta que se pulse Calcular con todos puestos.
-    /// </summary>
-    local procedure FiltroCambiado()
-    var
-        PulseCalcularLbl: Label 'Indique almacén, productos y clase de artículo y pulse Calcular.';
-    begin
-        Rec.Reset();
-        Rec.DeleteAll();
-        Resumen := PulseCalcularLbl;
-        CurrPage.Update(false);
-    end;
-
-    /// <summary>
-    /// Reparte por huecos libres lo que hay que ubicar aquí de las líneas seleccionadas, con la
+    /// Ubica por huecos libres lo que hay que ubicar aquí de las líneas seleccionadas, con la
     /// carga inicial en modo "solo pendientes", y enseña su resultado.
     /// </summary>
     local procedure UbicarSeleccion()
@@ -359,12 +332,11 @@ page 51131 "Pendiente Ubicar SGA"
         TempSeleccion: Record "Buffer Conciliacion SGA" temporary;
         cCarga: Codeunit "Carga Inicial SGA";
         opcion: Integer;
-        NadaQueUbicarErr: Label 'Ninguna de las líneas seleccionadas tiene nada que ubicar desde aquí: lo que les falta está pendiente en recepciones o ensamblados.';
+        NadaQueUbicarErr: Label 'Seleccione las líneas que quiere ubicar.';
         OpcionesTxt: Label 'Ubicar ahora,Solo simular (no guarda nada)';
         PreguntaLbl: Label 'Buscar hueco para %1 lotes seleccionados:', Comment = '%1 = número de lotes';
     begin
         CurrPage.SetSelectionFilter(Rec);
-        Rec.SetFilter("A Ubicar", '>0');
         if Rec.FindSet() then
             repeat
                 TempSeleccion := Rec;

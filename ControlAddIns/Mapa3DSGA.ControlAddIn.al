@@ -44,6 +44,9 @@ controladdin "Mapa 3D SGA"
     /// </summary>
     procedure Preparar(prm_Criterio: Text; prm_Busqueda: Text);
 
+    // Grupos IIEE del desplegable (array JSON de textos), aunque no estén en ninguna ubicación.
+    procedure FijarGruposIIEE(prm_GruposJson: Text);
+
     /// <summary>
     /// El lienzo avisa de que ya está montado y puede recibir datos.
     /// </summary>

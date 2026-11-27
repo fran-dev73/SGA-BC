@@ -6,12 +6,12 @@ using System.Security.User;
 
 /// <summary>
 /// Page Asignar Ordenes Picking SGA (ID 51124).
-/// Pantalla del responsable de almacén: las órdenes de picking vivas, para repartirlas entre
+/// Pantalla del responsable de almacén: las órdenes de picking vivas, para asignarlas a
 /// los preparadores y fijar en qué orden se hacen.
 ///
 /// Es el paso intermedio entre "Enviar a SGA" y la preparación. Con "Exigir asignación de
 /// picking" en la configuración es obligatorio: una orden no se puede preparar hasta que se
-/// asigna aquí. Sin ella sirve igual para repartir, pero los preparadores también pueden
+/// asigna aquí. Sin ella sirve igual para asignar, pero los preparadores también pueden
 /// coger las que estén sin asignar.
 ///
 /// El cambio de estado al asignar (pendiente de asignar / abierta) lo hace la propia tabla al
@@ -31,7 +31,7 @@ page 51124 "Asignar Ordenes Picking SGA"
     CardPageId = "Ficha Orden Picking SGA";
     InsertAllowed = false;
     DeleteAllowed = false;
-    AboutTitle = 'Repartir el picking';
+    AboutTitle = 'Asignar el picking';
     AboutText = 'Seleccione una o varias órdenes y pulse "Asignar a" para dárselas a un preparador. Suba la prioridad de lo urgente: es lo primero que le saldrá con "Siguiente orden".';
 
     layout
@@ -271,7 +271,7 @@ page 51124 "Asignar Ordenes Picking SGA"
         cPicking: Codeunit "Gestion Picking SGA";
     begin
         // Con asignación exigida, la pantalla es solo para responsables: un preparador no debe
-        // poder repartirse el trabajo. La tabla lo vuelve a comprobar al asignar.
+        // poder asignarse el trabajo. La tabla lo vuelve a comprobar al asignar.
         cPicking.ComprobarResponsablePicking();
     end;
 

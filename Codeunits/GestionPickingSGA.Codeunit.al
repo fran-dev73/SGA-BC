@@ -43,7 +43,7 @@ codeunit 51104 "Gestion Picking SGA"
     end;
 
     /// <summary>
-    /// Envía a SGA un pedido de venta lanzado: lo reparte en órdenes de picking de un palé como
+    /// Envía a SGA un pedido de venta lanzado: lo divide en órdenes de picking de un palé como
     /// mucho, porque el preparador no puede llevar más de uno a la vez. Cada palé completo de
     /// una línea es una orden; lo que sobra de cada línea (unidades sueltas) se junta con lo
     /// suelto de otras líneas en órdenes que no pasan de un palé, contado en fracción del palé de
@@ -516,7 +516,7 @@ codeunit 51104 "Gestion Picking SGA"
     end;
 
     /// <summary>
-    /// Reparte la cantidad de una línea del pedido entre las ubicaciones que tienen el
+    /// Distribuye la cantidad de una línea del pedido entre las ubicaciones que tienen el
     /// producto, creando una parada por cada una, en tres pasadas:
     ///   1. los palés completos, de almacenamiento: no se deshace el palé de picking para servir
     ///      uno entero;
@@ -1022,7 +1022,7 @@ codeunit 51104 "Gestion Picking SGA"
         if BuscarMasPrioritaria(prm_Orden) then
             exit(true);
 
-        // Con asignación exigida, el preparador solo hace lo que le reparten.
+        // Con asignación exigida, el preparador solo hace lo que le asignan.
         if rConfig."Exigir Asignacion Picking" then begin
             prm_Motivo := SinOrdenesAsignadasTxt;
             exit(false);
@@ -1267,8 +1267,8 @@ codeunit 51104 "Gestion Picking SGA"
 
     /// <summary>
     /// Con "Exigir Asignacion Picking", solo un responsable de picking (marcado en
-    /// Configuración de usuarios) puede repartir órdenes o cambiar su prioridad. Sin ella, el
-    /// reparto es libre, igual que el preparador se asigna solo las que coge.
+    /// Configuración de usuarios) puede asignar órdenes o cambiar su prioridad. Sin ella, la
+    /// asignación es libre, igual que el preparador se asigna solo las que coge.
     ///
     /// Se comprueba por código y no solo con el conjunto de permisos porque los conjuntos
     /// estándar de BC suelen dar ejecución sobre todas las páginas.
@@ -1471,7 +1471,7 @@ codeunit 51104 "Gestion Picking SGA"
     end;
 
     /// <summary>
-    /// Para un producto sin lotes de BC: reparte lo ya enviado (todo con el lote en blanco)
+    /// Para un producto sin lotes de BC: distribuye lo ya enviado (todo con el lote en blanco)
     /// entre los lotes recogidos, quitándolo de ellos por orden hasta agotarlo. Deja prm_Enviado
     /// vacío, para que el cálculo por lote no vuelva a descontarlo.
     /// </summary>

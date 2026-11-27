@@ -87,9 +87,9 @@ page 51106 "Config. SGA"
                 {
                     ApplicationArea = All;
                 }
-                field(RepartoABC; Rec.RepartoABC())
+                field(DistribucionABC; Rec.DistribucionABC())
                 {
-                    Caption = 'Reparto de los palés salidos';
+                    Caption = 'Distribución de los palés salidos';
                     ToolTip = 'Qué parte de los palés salidos mueve cada clase con los cortes de arriba.';
                     ApplicationArea = All;
                     Editable = false;
@@ -155,7 +155,7 @@ page 51106 "Config. SGA"
             action(CargaInicial)
             {
                 Caption = 'Carga inicial de contenido';
-                ToolTip = 'Reparte el stock actual en las ubicaciones para arrancar el módulo.';
+                ToolTip = 'Ubica el stock actual en los huecos para arrancar el módulo.';
                 ApplicationArea = All;
                 Image = Import;
                 RunObject = report "Carga Inicial Contenido SGA";

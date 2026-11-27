@@ -94,7 +94,7 @@ codeunit 51100 "Gestion Contenido SGA"
     /// <summary>
     /// Una entrada lleva siempre SSCC, y es un palé nuevo: si su SSCC ya está en el almacén,
     /// con el mismo producto o con otro, es una etiqueta leída dos veces o la de otro palé. (Un
-    /// SSCC repartido en varias ubicaciones sale de traslados y salidas, no de entradas.)
+    /// SSCC en varias ubicaciones sale de traslados y salidas, no de entradas.)
     /// </summary>
     local procedure TestSSCCEntrada(prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_SSCC: Code[20])
     var
@@ -186,7 +186,7 @@ codeunit 51100 "Gestion Contenido SGA"
         NadaQueQuitarErr: Label 'No hay contenido que quitar de su ubicación.';
         LineaDetalleLbl: Label '\  · %1 %2 de %3 (lote %4) en %5', Comment = '%1 = cantidad, %2 = unidad, %3 = producto, %4 = lote, %5 = ubicación';
         MasLineasLbl: Label '\  · y %1 líneas más', Comment = '%1 = líneas que no se enseñan';
-        DesubicarQst: Label 'Quitar de su ubicación:%1\\Todo queda sin ubicar, pendiente de volver a ubicar. El stock de BC no cambia. ¿Continuar?', Comment = '%1 = lista del contenido';
+        DesubicarQst: Label 'Quitar de su ubicación:%1\Todo queda sin ubicar, pendiente de volver a ubicar. El stock de BC no cambia. ¿Continuar?', Comment = '%1 = lista del contenido';
         DesubicadasMsg: Label '%1 líneas quitadas de su ubicación: quedan pendientes de ubicar.', Comment = '%1 = líneas';
     begin
         if not prm_Contenido.FindSet() then

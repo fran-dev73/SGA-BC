@@ -162,7 +162,7 @@ page 51118 "Ordenes Picking SGA"
             action(Asignarme)
             {
                 Caption = 'Asignármela';
-                ToolTip = 'Se pone como preparador de esta orden. No está disponible si la configuración exige asignación: entonces reparte el responsable.';
+                ToolTip = 'Se pone como preparador de esta orden. No está disponible si la configuración exige asignación: entonces asigna el responsable.';
                 ApplicationArea = All;
                 Image = User;
                 Visible = not ExigeAsignacion;

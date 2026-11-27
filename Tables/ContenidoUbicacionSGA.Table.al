@@ -52,7 +52,7 @@ table 51102 "Contenido Ubicacion SGA"
         {
             Caption = 'SSCC';
             DataClassification = ToBeClassified;
-            ToolTip = 'Código del palé (SSCC) al que pertenece la mercancía. Las cajas sueltas de un palé llevan el SSCC de su palé, así que un mismo SSCC puede estar repartido en varias ubicaciones.';
+            ToolTip = 'Código del palé (SSCC) al que pertenece la mercancía. Las cajas sueltas de un palé llevan el SSCC de su palé, así que un mismo SSCC puede estar en varias ubicaciones.';
         }
         field(60; "Cod. Unidad Medida"; Code[10])
         {

@@ -26,7 +26,7 @@ enum 51107 "Estado Orden SGA"
         Caption = 'Cancelada';
     }
     // Ordinal 4 y al final para no mover los valores ya guardados. Solo se usa con
-    // "Exigir Asignacion Picking": la orden espera aquí hasta que un responsable la reparte.
+    // "Exigir Asignacion Picking": la orden espera aquí hasta que un responsable la asigna.
     value(4; "Pendiente Asignar")
     {
         Caption = 'Pendiente de asignar';

@@ -248,6 +248,9 @@ page 51122 "Mapa 3D Almacen SGA"
             exit;
 
         datos := cMapa.DatosMapa3D(FiltroAlmacen, FiltroZona, FiltroPasillo, NoCalculoABC, Resumen);
+        // Antes que las ubicaciones: el desplegable se monta al recibirlas. Se lee en cada
+        // refresco para que un grupo nuevo salga sin cerrar el mapa.
+        CurrPage.Lienzo.FijarGruposIIEE(cMapa.GruposIIEEJson());
         if prm_ConservarVista then
             CurrPage.Lienzo.Actualizar(datos)
         else

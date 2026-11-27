@@ -10,8 +10,9 @@ using Microsoft.Inventory.Item;
 /// movimientos son entradas a mano, con SSCC nuevo, como en "Ubicar producto".
 ///
 /// Tres formas de elegir el destino:
-/// - Ubicación fija del producto: su casa (Shelf No.) o, si no tiene, la ubicación indicada.
-/// - Ubicación indicada: todo a una ubicación de paso, para repartir después a mano.
+/// - Ubicación fija del producto: la ubicación con él como "Producto fijo" o, si no tiene, la
+///   ubicación indicada.
+/// - Ubicación indicada: todo a una ubicación de paso, para ubicar después a mano.
 /// - Huecos libres: cada palé completo a un hueco vacío siguiendo la ruta; el resto junto,
 ///   consolidando con el mismo producto o en el primer hueco con sitio; y lo que no cabe, sin
 ///   cargar. La ubicación indicada no se usa. En la carga inicial se llena primero picking y
@@ -39,7 +40,7 @@ codeunit 51106 "Carga Inicial SGA"
 
     var
         TempResultado: Record "Linea Ubicacion SGA" temporary;
-        // Lo que se reparte, lote a lote ("A Ubicar"): lo calcula Run para la carga entera, o lo
+        // Lo que se ubica, lote a lote ("A Ubicar"): lo calcula Run para la carga entera, o lo
         // fija ConfigurarPendientes con las líneas elegidas en Pendiente Ubicar SGA.
         TempPendientes: Record "Buffer Conciliacion SGA" temporary;
         cContenido: Codeunit "Gestion Contenido SGA";
@@ -80,7 +81,7 @@ codeunit 51106 "Carga Inicial SGA"
     end;
 
     /// <summary>
-    /// Modo "solo pendientes" de "Ubicar seleccionadas" (Pendiente Ubicar SGA): reparte por
+    /// Modo "solo pendientes" de "Ubicar seleccionadas" (Pendiente Ubicar SGA): ubica por
     /// huecos libres el "A Ubicar" de las líneas recibidas (lo sin ubicar que no tiene documento
     /// pendiente), como entradas a mano.
     /// </summary>
@@ -163,7 +164,7 @@ codeunit 51106 "Carga Inicial SGA"
         TempPendientes.SetFilter("A Ubicar", '>0');
         if not TempPendientes.FindSet() then
             exit;
-        rProducto.SetLoadFields(Blocked);
+        rProducto.SetLoadFields(Blocked, "Clase de articulo");
         cVentana.Abrir(TituloLbl, TempPendientes.Count());
         repeat
             cVentana.Avanzar(StrSubstNo(ProductoLbl, TempPendientes."No. Producto"));
@@ -173,10 +174,15 @@ codeunit 51106 "Carga Inicial SGA"
             if rProducto.Blocked then
                 AnotarNoCargado(rProducto, TempPendientes, TempPendientes."Unidad Medida Base", TempPendientes."A Ubicar", TempPendientes."A Ubicar", ProductoBloqueadoLbl)
             else
-                if Destino = Destino::"Huecos Libres" then
-                    RepartirPorHuecos(rProducto, TempPendientes)
-                else
-                    CargarEnDestinoFijo(rProducto, TempPendientes);
+                case true of
+                    Destino <> Destino::"Huecos Libres":
+                        CargarEnDestinoFijo(rProducto, TempPendientes);
+                    // La materia prima en la carga inicial: un sitio por lote, sin precisión.
+                    (not SoloPendientes) and (rProducto."Clase de articulo" = rProducto."Clase de articulo"::"Mat. Prima"):
+                        UbicarLoteEntero(rProducto, TempPendientes);
+                    else
+                        UbicarPorHuecos(rProducto, TempPendientes);
+                end;
         until TempPendientes.Next() = 0;
         cVentana.Cerrar();
         TempPendientes.Reset();
@@ -209,9 +215,25 @@ codeunit 51106 "Carga Inicial SGA"
     end;
 
     /// <summary>
+    /// Materia prima con "Huecos libres": el lote entero, en unidad base, al sitio que propone
+    /// ProponerSitioLote de Cod. "Gestion Ubicaciones SGA". No hace falta palé en la ficha.
+    /// </summary>
+    local procedure UbicarLoteEntero(var prm_Producto: Record Item; var prm_Stock: Record "Buffer Conciliacion SGA")
+    var
+        hueco: Code[20];
+        motivo: Text;
+    begin
+        hueco := cUbicaciones.ProponerSitioLote(Almacen, prm_Producto."No.", prm_Stock."No. Lote", motivo);
+        if hueco = '' then
+            AnotarNoCargado(prm_Producto, prm_Stock, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", motivo)
+        else
+            Cargar(prm_Producto, prm_Stock, hueco, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", motivo);
+    end;
+
+    /// <summary>
     /// Huecos libres: palés completos a huecos vacíos, el resto junto a un hueco con sitio.
     /// </summary>
-    local procedure RepartirPorHuecos(var prm_Producto: Record Item; var prm_Stock: Record "Buffer Conciliacion SGA")
+    local procedure UbicarPorHuecos(var prm_Producto: Record Item; var prm_Stock: Record "Buffer Conciliacion SGA")
     var
         TempTrozo: Record "Linea Ubicacion SGA" temporary;
         umPale: Code[10];
@@ -219,7 +241,7 @@ codeunit 51106 "Carga Inicial SGA"
         i: Integer;
         hueco: Code[20];
         motivo: Text;
-        SinPaleLbl: Label 'El producto no tiene palé por defecto en su ficha, así que no se puede repartir por huecos. Rellene su "Cód. palé por defecto" y vuelva a lanzar la carga.';
+        SinPaleLbl: Label 'El producto no tiene palé por defecto en su ficha, así que no se puede ubicar por huecos. Rellene su "Cód. palé por defecto" y vuelva a lanzar la carga.';
     begin
         // El palé de cada producto sale de su ficha (palé por defecto), se llame como se llame
         // (PALE200, EUROPALE…), si lo tiene y lleva más de una unidad base.
@@ -228,9 +250,9 @@ codeunit 51106 "Carga Inicial SGA"
             AnotarNoCargado(prm_Producto, prm_Stock, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", SinPaleLbl);
             exit;
         end;
-        // El reparto (cada palé y el resto) es el mismo que en "Ubicar producto"; aquí solo cambia
+        // El desglose (cada palé y el resto) es el mismo que en "Ubicar producto"; aquí solo cambia
         // cómo se busca el hueco de los palés.
-        cUM.Repartir(prm_Producto."No.", prm_Stock."A Ubicar", '', 0, TempTrozo);
+        cUM.Desglosar(prm_Producto."No.", prm_Stock."A Ubicar", '', 0, TempTrozo);
 
         // Palés completos: uno por hueco vacío, siguiendo la ruta (en la carga inicial, picking y
         // luego almacenamiento; en solo pendientes, al revés).

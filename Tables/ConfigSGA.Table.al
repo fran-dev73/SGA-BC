@@ -226,13 +226,13 @@ table 51104 "Config. SGA"
     /// Qué parte de los palés salidos mueve cada clase con los cortes actuales, que son
     /// acumulados: con 80 y 95, "A 80 % · B 15 % · C 5 %".
     /// </summary>
-    procedure RepartoABC(): Text
+    procedure DistribucionABC(): Text
     var
-        RepartoABCLbl: Label 'A %1 % · B %2 % · C %3 %', Comment = '%1 = parte de la A, %2 = parte de la B, %3 = parte de la C';
+        DistribucionABCLbl: Label 'A %1 % · B %2 % · C %3 %', Comment = '%1 = parte de la A, %2 = parte de la B, %3 = parte de la C';
         CortesABCMalLbl: Label 'El corte de la B tiene que ser mayor o igual que el de la A.';
     begin
         if "Corte ABC Clase B" < "Corte ABC Clase A" then
             exit(CortesABCMalLbl);
-        exit(StrSubstNo(RepartoABCLbl, "Corte ABC Clase A", "Corte ABC Clase B" - "Corte ABC Clase A", 100 - "Corte ABC Clase B"));
+        exit(StrSubstNo(DistribucionABCLbl, "Corte ABC Clase A", "Corte ABC Clase B" - "Corte ABC Clase A", 100 - "Corte ABC Clase B"));
     end;
 }

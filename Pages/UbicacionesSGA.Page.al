@@ -18,6 +18,8 @@ page 51100 "Ubicaciones SGA"
     // Como en las listas estándar: se edita en la ficha. Desde Configuración se abre normal
     // (Nuevo, Eliminar y ficha editable); desde Consultas, con AbrirSoloConsulta (solo ver).
     Editable = false;
+    // Eliminar es la acción propia: comprueba que esté vacía antes de pedir confirmación.
+    DeleteAllowed = false;
 
     layout
     {
@@ -148,10 +150,8 @@ page 51100 "Ubicaciones SGA"
             }
             part(MovimientosFactBox; "Movs. Ubicacion FactBox")
             {
-                Caption = 'Últimas entradas en la ubicación';
+                Caption = 'Últimos movimientos de la ubicación';
                 ApplicationArea = All;
-                SubPageLink = "Cod. Almacen" = field("Cod. Almacen"),
-                              "Cod. Bin Destino" = field("Cod. Bin");
             }
         }
     }
@@ -312,6 +312,24 @@ page 51100 "Ubicaciones SGA"
                 Image = Balance;
                 RunObject = report "Conciliacion SGA vs Stock";
             }
+            action(Eliminar)
+            {
+                Caption = 'Eliminar';
+                ToolTip = 'Elimina las ubicaciones seleccionadas. Solo se pueden eliminar vacías.';
+                ApplicationArea = All;
+                Image = Delete;
+                Visible = not SoloConsulta;
+
+                trigger OnAction()
+                var
+                    rSeleccion: Record "Ubicacion SGA";
+                    cUbicaciones: Codeunit "Gestion Ubicaciones SGA";
+                begin
+                    CurrPage.SetSelectionFilter(rSeleccion);
+                    if cUbicaciones.EliminarConConfirmacion(rSeleccion) then
+                        CurrPage.Update(false);
+                end;
+            }
         }
         area(Promoted)
         {
@@ -331,6 +349,9 @@ page 51100 "Ubicaciones SGA"
                 {
                 }
                 actionref(Conciliar_Promoted; Conciliar)
+                {
+                }
+                actionref(Eliminar_Promoted; Eliminar)
                 {
                 }
             }
@@ -407,6 +428,11 @@ page 51100 "Ubicaciones SGA"
     begin
         EstiloFila := Rec.EstiloEstado();
         EstiloPorcentaje := Rec.EstiloOcupacion();
+    end;
+
+    trigger OnAfterGetCurrRecord()
+    begin
+        CurrPage.MovimientosFactBox.Page.MostrarUbicacion(Rec."Cod. Almacen", Rec."Cod. Bin");
     end;
 
     /// <summary>

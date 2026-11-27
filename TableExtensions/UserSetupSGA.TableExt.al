@@ -17,7 +17,7 @@ tableextension 51100 "User Setup SGA" extends "User Setup"
         {
             Caption = 'Responsable picking SGA';
             DataClassification = ToBeClassified;
-            ToolTip = 'Puede repartir las órdenes de picking entre preparadores y cambiar su prioridad. Solo se comprueba si la configuración de SGA exige asignación de picking.';
+            ToolTip = 'Puede asignar las órdenes de picking a los preparadores y cambiar su prioridad. Solo se comprueba si la configuración de SGA exige asignación de picking.';
         }
         field(51101; "Carretillero SGA"; Boolean)
         {

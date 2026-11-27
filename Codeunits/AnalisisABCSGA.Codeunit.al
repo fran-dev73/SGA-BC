@@ -16,7 +16,7 @@ using Microsoft.Inventory.Ledger;
 /// Clase B" % y el resto C. Sin ventas, C.
 ///
 /// Huecos: los de Picking y Almacenamiento no bloqueados, del mejor al peor: primero por altura (el
-/// nivel más bajo es el mejor) y luego por "Secuencia picking". Se reparten en clases según los
+/// nivel más bajo es el mejor) y luego por "Secuencia picking". Se distribuyen en clases según los
 /// palés que hay de cada clase de producto: los primeros tantos huecos como palés A hay son A,
 /// los siguientes tantos como palés B son B, y el resto C. Así cada clase tiene justo el sitio
 /// que necesita hoy.
@@ -95,7 +95,7 @@ codeunit 51107 "Analisis ABC SGA"
                 prm_Clases.Add(rLinea."No. Producto", rLinea.Clase.AsInteger());
             until rLinea.Next() = 0;
 
-        // Clase de cada hueco útil por su posición (altura y secuencia), con el reparto de ese
+        // Clase de cada hueco útil por su posición (altura y secuencia), con la distribución de ese
         // cálculo: tantos huecos A como palés A había, y así con B. Sobre el registro leído,
         // sin guardarlo: solo se quieren las clases.
         ClasificarHuecos(rCalculo, prm_ClaseHueco);

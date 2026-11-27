@@ -11,7 +11,7 @@ using System.Utilities;
 ///     pasillo-estantería-altura (componerlo y trocearlo), cambios en bloque y recuentos por
 ///     estado.
 ///   - Motor de propuesta: en qué hueco dejar un producto (primero almacenamiento, luego
-///     picking), por qué no hay hueco y la ubicación guiada de un reparto.
+///     picking), por qué no hay hueco y la ubicación guiada de un desglose.
 /// </summary>
 codeunit 51101 "Gestion Ubicaciones SGA"
 {
@@ -175,6 +175,38 @@ codeunit 51101 "Gestion Ubicaciones SGA"
             rConfig."Ubic. Ajustes" := '';
             rConfig.Modify();
         end;
+    end;
+
+    /// <summary>
+    /// Elimina a mano las ubicaciones recibidas (la selección de la lista o la ficha). Primero
+    /// comprueba que todas están vacías y solo después pide confirmación: con contenido sale el
+    /// error sin preguntar. Sustituye al Eliminar estándar, cuya pregunta sale antes que
+    /// cualquier comprobación. Devuelve false si no se confirma.
+    /// </summary>
+    procedure EliminarConConfirmacion(var prm_Ubicacion: Record "Ubicacion SGA"): Boolean
+    var
+        cConfirmMgt: Codeunit "Confirm Management";
+        seleccionadas: Integer;
+        pregunta: Text;
+        EliminarUnaQst: Label '¿Desea eliminar la ubicación %1?', Comment = '%1 = ubicación';
+        EliminarVariasQst: Label '¿Desea eliminar las %1 ubicaciones seleccionadas?', Comment = '%1 = número de ubicaciones';
+    begin
+        if not prm_Ubicacion.FindSet() then
+            exit(false);
+        repeat
+            prm_Ubicacion.TestSePuedeEliminar();
+            seleccionadas += 1;
+        until prm_Ubicacion.Next() = 0;
+
+        if seleccionadas = 1 then
+            pregunta := StrSubstNo(EliminarUnaQst, prm_Ubicacion."Cod. Bin")
+        else
+            pregunta := StrSubstNo(EliminarVariasQst, seleccionadas);
+        if not cConfirmMgt.GetResponseOrDefault(pregunta, false) then
+            exit(false);
+
+        prm_Ubicacion.DeleteAll(true);
+        exit(true);
     end;
 
     /// <summary>
@@ -514,7 +546,7 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         codigo: Code[20];
         entrada: Decimal;
         SinHuecoVacioTxt: Label 'No queda ningún hueco vacío que admita %1. La estrategia de esta entrada ("Solo hueco vacío") no usa huecos a medias: libere un hueco o cambie la estrategia en la configuración.', Comment = '%1 = producto';
-        SinUbicacionFijaTxt: Label '%1 no tiene ubicación fija con sitio ("Producto fijo" en la ubicación o "Nº estantería" en la ficha). La estrategia de esta entrada ("Solo ubicación fija") no busca en otras.', Comment = '%1 = producto';
+        SinUbicacionFijaTxt: Label '%1 no tiene ubicación fija con sitio ("Producto fijo" en la ubicación). La estrategia de esta entrada ("Solo ubicación fija") no busca en otras.', Comment = '%1 = producto';
     begin
         prm_Motivo := '';
         // Lo que ocupa la cantidad, en palés, depende solo del producto: se calcula una vez y
@@ -695,28 +727,28 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     end;
 
     /// <summary>
-    /// Ubicación guiada ("Ubicar producto"): reparte la cantidad en palés y un resto
-    /// (Repartir de "Unidades Producto SGA", con el palé de la ficha) y propone un hueco para
+    /// Ubicación guiada ("Ubicar producto"): desglosa la cantidad en palés y un resto
+    /// (Desglosar de "Unidades Producto SGA", con el palé de la ficha) y propone un hueco para
     /// cada trozo, en orden y sin dar el mismo hueco a dos. Las líneas quedan Pendiente con el
     /// hueco propuesto también como confirmado, o "Sin Sitio" con el motivo. Como mucho
-    /// MaxLineasReparto líneas, para que una unidad mal configurada no genere miles: lo que
+    /// MaxLineasDesglose líneas, para que una unidad mal configurada no genere miles: lo que
     /// no entra no se propone y queda en "Pendiente de ubicar".
     /// </summary>
-    procedure ProponerReparto(prm_Estrategia: Enum "Estrategia Ubicacion SGA"; prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]; prm_CantidadBase: Decimal; var TempLinea: Record "Linea Ubicacion SGA" temporary)
+    procedure ProponerDesglose(prm_Estrategia: Enum "Estrategia Ubicacion SGA"; prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]; prm_CantidadBase: Decimal; var TempLinea: Record "Linea Ubicacion SGA" temporary)
     var
         cStock: Codeunit "Consulta Stock SGA";
         excluidas: Text;
         motivo: Text;
         hueco: Code[20];
-        MaxLineasReparto: Integer;
+        MaxLineasDesglose: Integer;
     begin
         cStock.TestLoteIndicado(prm_Producto, prm_Lote);
-        MaxLineasReparto := 200;
-        // El tope corta el reparto al crearlo, por si una cantidad desorbitada o una unidad mal
+        MaxLineasDesglose := 200;
+        // El tope corta el desglose al crearlo, por si una cantidad desorbitada o una unidad mal
         // configurada diera miles de palés.
-        cUM.Repartir(prm_Producto, prm_CantidadBase, '', MaxLineasReparto, TempLinea);
+        cUM.Desglosar(prm_Producto, prm_CantidadBase, '', MaxLineasDesglose, TempLinea);
 
-        // Por la clave (Linea): las exclusiones se acumulan en el orden del reparto.
+        // Por la clave (Linea): las exclusiones se acumulan en el orden del desglose.
         if TempLinea.FindSet() then
             repeat
                 hueco := ProponerUbicacionCon(prm_Estrategia, excluidas, prm_Almacen, prm_Producto, prm_Lote,
@@ -747,7 +779,7 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     ///     reservadas a otro producto, con otro producto, con otro lote, esperando una
     ///     reubicación, con sitio pero no vacías si la búsqueda solo usa huecos vacíos, o con
     ///     sitio pero descartadas en esta búsqueda: ya propuestas a otras líneas del mismo
-    ///     reparto o la ubicación de origen). Si casi todas están sin sitio, se dice claramente
+    ///     desglose o la ubicación de origen). Si casi todas están sin sitio, se dice claramente
     ///     que no queda espacio; si además el producto no tiene palé, que falta en su ficha,
     ///     porque sin él no se mide lo que ocupa.
     /// Clasifica cada ubicación con MotivoRechazo, la misma regla que la propuesta.
@@ -859,26 +891,15 @@ codeunit 51101 "Gestion Ubicaciones SGA"
 
     /// <summary>
     /// Casa del producto en ese tipo de ubicación: las reservadas a él ("Producto fijo"), por
-    /// ruta, y si no la "Shelf No." de su ficha, si es de ese tipo. Solo si siguen admitiéndolo.
+    /// ruta. Solo si siguen admitiéndolo.
     /// </summary>
     local procedure BuscarFija(prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]; prm_Tipo: Enum "Tipo Ubicacion SGA"; prm_Entrada: Decimal; prm_Excluidas: Text): Code[20]
     var
         rUbicacionSGA: Record "Ubicacion SGA";
-        codigo: Code[20];
     begin
         FiltrarCandidatas(rUbicacionSGA, prm_Almacen, prm_Tipo, prm_Excluidas);
         rUbicacionSGA.SetRange("Producto Fijo", prm_Producto);
-        codigo := PrimeraQueAdmite(rUbicacionSGA, prm_Producto, prm_Lote, prm_Tipo, prm_Entrada);
-        if codigo <> '' then
-            exit(codigo);
-
-        if not EstanteriaProducto(prm_Almacen, prm_Producto, rUbicacionSGA) then
-            exit('');
-        if EstaExcluida(prm_Almacen, rUbicacionSGA."Cod. Bin", prm_Excluidas) then
-            exit('');
-        if not UbicacionAdmite(rUbicacionSGA, prm_Producto, prm_Lote, prm_Tipo, prm_Entrada) then
-            exit('');
-        exit(rUbicacionSGA."Cod. Bin");
+        exit(PrimeraQueAdmite(rUbicacionSGA, prm_Producto, prm_Lote, prm_Tipo, prm_Entrada));
     end;
 
     /// <summary>
@@ -896,7 +917,7 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     end;
 
     /// <summary>
-    /// Hueco vacío para un palé completo del producto, en el reparto por huecos libres de Cod.
+    /// Hueco vacío para un palé completo del producto, en la ubicación por huecos libres de Cod.
     /// "Carga Inicial SGA": un tipo y luego el otro, en el orden de TipoPorOrden; en cada tipo, los
     /// reservados a ese producto y luego el siguiente libre de la ruta. Mismas reglas que la
     /// propuesta, pero solo huecos vacíos.
@@ -937,6 +958,48 @@ codeunit 51101 "Gestion Ubicaciones SGA"
                 exit(HuecoRuta[orden]."Cod. Bin");
             end;
         end;
+        exit('');
+    end;
+
+    /// <summary>
+    /// Un sitio para un lote entero sin partirlo en palés (la materia prima en la carga inicial,
+    /// donde no se busca precisión): primero donde ya está el producto, después el primer hueco
+    /// vacío de la ruta y si no el primero con sitio; en almacenamiento y luego en picking. Cuenta
+    /// el lote como un palé, porque una materia prima sin palé en su ficha contaría cada unidad
+    /// como un palé y no cabría en ningún sitio. En blanco y prm_Motivo si no hay ninguno.
+    /// </summary>
+    procedure ProponerSitioLote(prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]; var prm_Motivo: Text): Code[20]
+    var
+        tipo: Enum "Tipo Ubicacion SGA";
+        orden: Integer;
+        codigo: Code[20];
+        JuntoMismoProductoLbl: Label '%1: junto al mismo producto.', Comment = '%1 = tipo de ubicación';
+        HuecoVacioLbl: Label '%1: hueco vacío siguiendo la ruta.', Comment = '%1 = tipo de ubicación';
+        HuecoConSitioLbl: Label '%1: primer hueco con sitio de la ruta.', Comment = '%1 = tipo de ubicación';
+        SinSitioLbl: Label 'No hay ninguna ubicación de almacenamiento ni de picking que lo admita.';
+    begin
+        for orden := 1 to 2 do begin
+            if orden = 1 then
+                tipo := tipo::Almacenamiento
+            else
+                tipo := tipo::Picking;
+            codigo := BuscarConsolidacion(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '');
+            if codigo <> '' then begin
+                prm_Motivo := StrSubstNo(JuntoMismoProductoLbl, tipo);
+                exit(codigo);
+            end;
+            codigo := BuscarLibre(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '', true);
+            if codigo <> '' then begin
+                prm_Motivo := StrSubstNo(HuecoVacioLbl, tipo);
+                exit(codigo);
+            end;
+            codigo := BuscarLibre(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '', false);
+            if codigo <> '' then begin
+                prm_Motivo := StrSubstNo(HuecoConSitioLbl, tipo);
+                exit(codigo);
+            end;
+        end;
+        prm_Motivo := SinSitioLbl;
         exit('');
     end;
 
@@ -1018,7 +1081,7 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     /// <summary>
     /// Suma un hueco al filtro de exclusiones que recibe ProponerUbicacionCon, en el formato que
     /// entiende SetFilter ('&lt;&gt;A&amp;&lt;&gt;B'). Un código en blanco no añade nada. Es la pareja de
-    /// EstaExcluida: quien reparte varias cosas a la vez lo usa para no dar el mismo hueco a dos.
+    /// EstaExcluida: quien ubica varias cosas a la vez lo usa para no dar el mismo hueco a dos.
     /// </summary>
     procedure AnadirExclusion(prm_Filtro: Text; prm_Codigo: Code[20]): Text
     begin
@@ -1183,7 +1246,7 @@ codeunit 51101 "Gestion Ubicaciones SGA"
 
     /// <summary>
     /// Casa declarada de un producto en un almacén, sin mirar si cabe: la primera ubicación con
-    /// él como "Producto Fijo" y, si no hay, la "Shelf No." de su ficha si existe en SGA.
+    /// él como "Producto Fijo". En blanco si no tiene.
     /// </summary>
     procedure UbicacionFijaProducto(prm_Almacen: Code[10]; prm_Producto: Code[20]): Code[20]
     var
@@ -1194,25 +1257,8 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         rUbicacionSGA.SetLoadFields("Cod. Bin");
         if rUbicacionSGA.FindFirst() then
             exit(rUbicacionSGA."Cod. Bin");
-        if EstanteriaProducto(prm_Almacen, prm_Producto, rUbicacionSGA) then
-            exit(rUbicacionSGA."Cod. Bin");
         exit('');
     end;
-
-    /// <summary>
-    /// Si la "Shelf No." de la ficha del producto es una ubicación de SGA de ese almacén. La deja
-    /// leída en prm_Ubicacion, con los campos que tenga marcados para cargar.
-    /// </summary>
-    local procedure EstanteriaProducto(prm_Almacen: Code[10]; prm_Producto: Code[20]; var prm_Ubicacion: Record "Ubicacion SGA"): Boolean
-    var
-        estanteria: Code[10];
-    begin
-        estanteria := cUM.Estanteria(prm_Producto);
-        if estanteria = '' then
-            exit(false);
-        exit(prm_Ubicacion.Get(prm_Almacen, estanteria));
-    end;
-
 
     /// <summary>
     /// Hueco para trasladar a otra zona: la propuesta de siempre (estrategia de la

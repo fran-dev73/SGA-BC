@@ -65,8 +65,8 @@ codeunit 51108 "Unidades Producto SGA"
     /// <summary>
     /// Deja en TempFicha la ficha del producto, leída una vez por instancia del codeunit con todo
     /// lo que SGA usa de ella: lo que decide si SGA lo ubica (tipo, "Producto Tianna" y
-    /// categoría), descripción, unidad base, unidad de venta, palé por defecto, volumen y
-    /// estantería. False si no existe.
+    /// categoría), descripción, unidad base, unidad de venta, palé por defecto y volumen. False si
+    /// no existe.
     /// </summary>
     local procedure LeerFicha(prm_Producto: Code[20]): Boolean
     var
@@ -78,7 +78,7 @@ codeunit 51108 "Unidades Producto SGA"
             exit(false);
 
         rItem.SetLoadFields(Type, "Producto Tianna", "Item Category Code", Description, "Base Unit of Measure", "Sales Unit of Measure",
-                            "Cod. Pale por Defecto", "Unit Volume", "Shelf No.");
+                            "Cod. Pale por Defecto", "Unit Volume");
         if not rItem.Get(prm_Producto) then begin
             ProductosSinFicha.Add(prm_Producto);
             exit(false);
@@ -93,7 +93,6 @@ codeunit 51108 "Unidades Producto SGA"
         TempFicha."Sales Unit of Measure" := rItem."Sales Unit of Measure";
         TempFicha."Cod. Pale por Defecto" := rItem."Cod. Pale por Defecto";
         TempFicha."Unit Volume" := rItem."Unit Volume";
-        TempFicha."Shelf No." := rItem."Shelf No.";
         TempFicha.Insert();
         exit(true);
     end;
@@ -119,17 +118,6 @@ codeunit 51108 "Unidades Producto SGA"
             exit(false);
         prm_Ficha := TempFicha;
         exit(true);
-    end;
-
-    /// <summary>
-    /// "Shelf No." de la ficha del producto (LeerFicha): su ubicación de casa. En blanco si no
-    /// la tiene o el producto no existe.
-    /// </summary>
-    procedure Estanteria(prm_Producto: Code[20]): Code[10]
-    begin
-        if LeerFicha(prm_Producto) then
-            exit(TempFicha."Shelf No.");
-        exit('');
     end;
 
     /// <summary>
@@ -229,7 +217,7 @@ codeunit 51108 "Unidades Producto SGA"
     end;
 
     /// <summary>
-    /// Si la unidad de medida es la caja del producto (UnidadesReparto: la de venta de la ficha,
+    /// Si la unidad de medida es la caja del producto (UnidadesDesglose: la de venta de la ficha,
     /// con más de una unidad base y menos que el palé si lo tiene). Es lo que decide que una
     /// línea se prepare por cajas.
     /// </summary>
@@ -242,13 +230,13 @@ codeunit 51108 "Unidades Producto SGA"
     begin
         if prm_UM = '' then
             exit(false);
-        UnidadesReparto(prm_Producto, '', umDelPale, factorDelPale, umCaja, factorCaja);
+        UnidadesDesglose(prm_Producto, '', umDelPale, factorDelPale, umCaja, factorCaja);
         exit(umCaja = prm_UM);
     end;
 
     /// <summary>
     /// Unidad en la que se enseña una cantidad del producto y sus unidades base, con las reglas
-    /// de palé y caja de UnidadesReparto: el palé si la cantidad lo llena; si no, la caja; si no,
+    /// de palé y caja de UnidadesDesglose: el palé si la cantidad lo llena; si no, la caja; si no,
     /// la base. En blanco (y factor 0) si el producto no existe.
     /// </summary>
     procedure UnidadParaMostrar(prm_Producto: Code[20]; prm_CantidadBase: Decimal; var prm_UM: Code[10]; var prm_Factor: Decimal)
@@ -258,7 +246,7 @@ codeunit 51108 "Unidades Producto SGA"
         factorDelPale: Decimal;
         factorCaja: Decimal;
     begin
-        UnidadesReparto(prm_Producto, '', umDelPale, factorDelPale, umCaja, factorCaja);
+        UnidadesDesglose(prm_Producto, '', umDelPale, factorDelPale, umCaja, factorCaja);
         case true of
             (umDelPale <> '') and (prm_CantidadBase >= factorDelPale):
                 begin
@@ -281,7 +269,7 @@ codeunit 51108 "Unidades Producto SGA"
 
     /// <summary>
     /// Las unidades en las que se cuenta el producto, de mayor a menor: su palé, su caja y su
-    /// unidad base (UnidadesReparto), las que tenga. Vacía si el producto no existe.
+    /// unidad base (UnidadesDesglose), las que tenga. Vacía si el producto no existe.
     /// </summary>
     procedure Unidades(prm_Producto: Code[20]; var prm_Unidades: List of [Code[10]])
     var
@@ -294,7 +282,7 @@ codeunit 51108 "Unidades Producto SGA"
         Clear(prm_Unidades);
         if not LeerUMBase(prm_Producto, umBaseProducto) then
             exit;
-        UnidadesReparto(prm_Producto, '', umDelPale, factorDelPale, umCaja, factorCaja);
+        UnidadesDesglose(prm_Producto, '', umDelPale, factorDelPale, umCaja, factorCaja);
         if (umDelPale <> '') and (umDelPale <> umBaseProducto) then
             prm_Unidades.Add(umDelPale);
         if umCaja <> '' then
@@ -323,7 +311,7 @@ codeunit 51108 "Unidades Producto SGA"
     end;
 
     /// <summary>
-    /// Reparte una cantidad en unidad base en los trozos que se ubican por separado: una línea
+    /// Desglosa una cantidad en unidad base en los trozos que se ubican por separado: una línea
     /// por palé completo (Cantidad 1) y una con el resto, en ese orden y con Linea correlativa.
     /// El resto va en cajas si son cajas exactas y, si no, en unidades base. No deja líneas con
     /// cantidad cero; sin palé, todo va en la línea del resto.
@@ -335,14 +323,14 @@ codeunit 51108 "Unidades Producto SGA"
     /// Solo rellena producto, unidad, cantidades y el texto del trozo (Paso): el almacén, el lote
     /// y el hueco los pone quien lo usa. Borra antes lo que hubiera en TempLinea.
     ///
-    /// prm_MaxLineas mayor que cero: no crea más líneas que esas (las primeras del reparto, en
-    /// el mismo orden); 0 reparte entero.
+    /// prm_MaxLineas mayor que cero: no crea más líneas que esas (las primeras del desglose, en
+    /// el mismo orden); 0 desglosa entero.
     /// </summary>
-    procedure Repartir(prm_Producto: Code[20]; prm_CantidadBase: Decimal; prm_UMPale: Code[10]; prm_MaxLineas: Integer; var TempLinea: Record "Linea Ubicacion SGA" temporary)
+    procedure Desglosar(prm_Producto: Code[20]; prm_CantidadBase: Decimal; prm_UMPale: Code[10]; prm_MaxLineas: Integer; var TempLinea: Record "Linea Ubicacion SGA" temporary)
     var
-        umPaleReparto: Code[10];
+        umPaleDesglose: Code[10];
         umCaja: Code[10];
-        factorPaleReparto: Decimal;
+        factorPaleDesglose: Decimal;
         factorCaja: Decimal;
         resto: Decimal;
         cajas: Decimal;
@@ -359,24 +347,24 @@ codeunit 51108 "Unidades Producto SGA"
         if (prm_Producto = '') or (prm_CantidadBase <= 0) then
             exit;
 
-        UnidadesReparto(prm_Producto, prm_UMPale, umPaleReparto, factorPaleReparto, umCaja, factorCaja);
+        UnidadesDesglose(prm_Producto, prm_UMPale, umPaleDesglose, factorPaleDesglose, umCaja, factorCaja);
         resto := prm_CantidadBase;
 
-        if umPaleReparto <> '' then begin
-            pales := Round(resto / factorPaleReparto, 1, '<');
+        if umPaleDesglose <> '' then begin
+            pales := Round(resto / factorPaleDesglose, 1, '<');
             palesACrear := pales;
             if (prm_MaxLineas > 0) and (palesACrear > prm_MaxLineas) then
                 palesACrear := prm_MaxLineas;
             for i := 1 to palesACrear do
-                AnadirTrozo(TempLinea, linea, prm_MaxLineas, prm_Producto, StrSubstNo(PaleDeLbl, i, pales), umPaleReparto, 1, factorPaleReparto);
-            resto := Round(resto - pales * factorPaleReparto, 0.00001);
+                AnadirTrozo(TempLinea, linea, prm_MaxLineas, prm_Producto, StrSubstNo(PaleDeLbl, i, pales), umPaleDesglose, 1, factorPaleDesglose);
+            resto := Round(resto - pales * factorPaleDesglose, 0.00001);
         end;
 
         if resto <= 0 then
             exit;
 
         // El resto es un solo trozo, que va a un solo hueco: en cajas si son cajas exactas.
-        paso := StrSubstNo(RestoLbl, DesgloseCon(prm_Producto, resto, umPaleReparto, factorPaleReparto, umCaja, factorCaja));
+        paso := StrSubstNo(RestoLbl, DesgloseCon(prm_Producto, resto, umPaleDesglose, factorPaleDesglose, umCaja, factorCaja));
         if umCaja <> '' then
             cajas := Round(resto / factorCaja, 1, '<');
         if (cajas > 0) and (cajas * factorCaja = resto) then
@@ -393,16 +381,16 @@ codeunit 51108 "Unidades Producto SGA"
     /// </summary>
     procedure Desglose(prm_Producto: Code[20]; prm_CantidadBase: Decimal): Text
     var
-        umPaleReparto: Code[10];
+        umPaleDesglose: Code[10];
         umCaja: Code[10];
-        factorPaleReparto: Decimal;
+        factorPaleDesglose: Decimal;
         factorCaja: Decimal;
     begin
         if (prm_Producto = '') or (prm_CantidadBase <= 0) then
             exit('');
 
-        UnidadesReparto(prm_Producto, '', umPaleReparto, factorPaleReparto, umCaja, factorCaja);
-        exit(DesgloseCon(prm_Producto, prm_CantidadBase, umPaleReparto, factorPaleReparto, umCaja, factorCaja));
+        UnidadesDesglose(prm_Producto, '', umPaleDesglose, factorPaleDesglose, umCaja, factorCaja);
+        exit(DesgloseCon(prm_Producto, prm_CantidadBase, umPaleDesglose, factorPaleDesglose, umCaja, factorCaja));
     end;
 
     local procedure DesgloseCon(prm_Producto: Code[20]; prm_CantidadBase: Decimal; prm_UMPale: Code[10]; prm_FactorPale: Decimal; prm_UMCaja: Code[10]; prm_FactorCaja: Decimal): Text
@@ -424,11 +412,11 @@ codeunit 51108 "Unidades Producto SGA"
     end;
 
     /// <summary>
-    /// El palé y la caja con los que se reparte (ver Repartir). Unidad en blanco y factor 0 si el
+    /// El palé y la caja con los que se desglosa (ver Desglosar). Unidad en blanco y factor 0 si el
     /// producto no la tiene. La caja es la unidad de venta si lleva más de una unidad y menos
     /// que el palé.
     /// </summary>
-    local procedure UnidadesReparto(prm_Producto: Code[20]; prm_UMPaleIndicada: Code[10]; var prm_UMPale: Code[10]; var prm_FactorPale: Decimal; var prm_UMCaja: Code[10]; var prm_FactorCaja: Decimal)
+    local procedure UnidadesDesglose(prm_Producto: Code[20]; prm_UMPaleIndicada: Code[10]; var prm_UMPale: Code[10]; var prm_FactorPale: Decimal; var prm_UMCaja: Code[10]; var prm_FactorCaja: Decimal)
     var
         umVenta: Code[10];
     begin

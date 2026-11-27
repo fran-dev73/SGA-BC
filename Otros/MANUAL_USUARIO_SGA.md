@@ -4,7 +4,7 @@ Para quien trabaja con SGA cada día. Cada uno lee su apartado; el último dice 
 
 ## Lo básico
 
-- **Business Central dice cuánto hay; SGA dice dónde.** SGA no cambia el stock de BC: lo reparte entre los huecos del almacén. Si no coinciden, la conciliación lo enseña (apartado 6).
+- **Business Central dice cuánto hay; SGA dice dónde.** SGA no cambia el stock de BC: lo ubica en los huecos del almacén. Si no coinciden, la conciliación lo enseña (apartado 6).
 - **Productos que lleva SGA:** los de inventario que no son *Producto Tianna* ni de la categoría 820. Los demás no se ubican ni se preparan: no salen en las pantallas de entradas, pendiente, conciliación ni análisis ABC, no se pueden meter en una ubicación y, en un pedido enviado a SGA, su línea se queda como esté.
 - Las pantallas de SGA llevan **SGA** en el título. Se abren desde los menús del rol o desde el buscador (Alt+Q).
 - Cada ubicación tiene un **tipo**:
@@ -37,7 +37,7 @@ Para quien trabaja con SGA cada día. Cada uno lee su apartado; el último dice 
 1. Lanza el pedido.
 2. Pestaña **Almacén SGA** > **Enviar a SGA**.
 
-SGA crea las órdenes de picking y **reserva** la ubicación y el lote de cada cosa: otro pedido ya no lo ve disponible. Las órdenes se reparten así:
+SGA crea las órdenes de picking y **reserva** la ubicación y el lote de cada cosa: otro pedido ya no lo ve disponible. Las órdenes se dividen así:
 
 - cada palé completo de una línea, una orden;
 - lo que se vende en cajas (la unidad de venta del producto), una orden por producto con todas sus cajas;
@@ -147,7 +147,7 @@ En todas es igual: **proponer**, dejar la mercancía y **confirmar**. Si la deja
 
 1. Ajusta los filtros: fechas de registro, *Clase de artículo* (por defecto *Prod. externo*; *Todas* para no filtrar), *Producto*, *Almacén* y *Solo lo que falta por ubicar*.
 2. **Proponer ubicaciones**. **Otra ubicación** si una no te convence.
-3. Se ubica de palé en palé: *A ubicar* es lo que queda, sin pasar de un palé (bájalo si el palé viene incompleto). Lee el *SSCC* y pulsa **Confirmar esta línea** o **Confirmar todo**.
+3. Se ubica de palé en palé: *A ubicar* es lo que queda, sin pasar de un palé (bájalo si el palé viene incompleto). Lo que queda es lo entrado menos lo ya ubicado y menos lo que ya no está en BC (consumido, vendido o ajustado sin haberse ubicado), que sale en *Ya no está*: eso no se pide. Lee el *SSCC* y pulsa **Confirmar esta línea** o **Confirmar todo**.
 4. Si a la línea le quedan palés, vuelve a **Proponer ubicaciones**.
 
 ### Ubicar ensamblados
@@ -180,11 +180,23 @@ No deja pasar de la capacidad de la ubicación: lo avisa en rojo, o pide confirm
 
 ### Ubicar producto
 
-Para una cosa suelta. Indica producto, lote, unidad de medida y cantidad, o pulsa **Ubicar todo lo pendiente**. La flecha de *Producto* solo enseña los productos con algo pendiente de ubicar en el almacén elegido (lo que sale en *A ubicar* de *Pendiente de ubicar*); en almacenes grandes tarda lo mismo que calcular *Pendiente de ubicar* sin filtros. **Proponer ubicación** llena **Dónde dejarlo**: una línea por palé y una por el resto. Lee en cada línea el *SSCC* de su palé y pulsa **Confirmar todo** o **Confirmar esta línea**. Si la configuración exige confirmar ubicación, antes lee en *Ubicación leída* la etiqueta del hueco donde la dejas.
+Para una cosa suelta. Indica producto, lote, unidad de medida y cantidad, o pulsa **Ubicar todo lo pendiente**. La flecha de *Producto* solo enseña los productos con algo pendiente de ubicar en el almacén elegido (lo que sale en *Cantidad a ubicar* de *Pendiente de ubicar*); en almacenes grandes tarda lo mismo que calcular *Pendiente de ubicar* sin filtros. **Proponer ubicación** llena **Dónde dejarlo**: una línea por palé y una por el resto. Lee en cada línea el *SSCC* de su palé y pulsa **Confirmar todo** o **Confirmar esta línea**. Si la configuración exige confirmar ubicación, antes lee en *Ubicación leída* la etiqueta del hueco donde la dejas.
 
 ### Pendiente de ubicar
 
-El stock de BC que no está en ninguna ubicación, lote a lote. Los productos marcados como *Producto Tianna* y los de la categoría 820 no salen nunca. De un lote que SGA no ha movido nunca, solo cuenta lo que ha entrado desde la *Fecha inicio SGA*: lo anterior lo coloca la carga inicial. Si SGA ya ha movido el lote (por ejemplo, se ha quitado de un hueco), sale todo lo que le falta. Arriba eliges *Almacén*, *Productos* (uno, un filtro como `1000..1999`, o varios marcados al pulsar la flecha) y *Clase de artículo*, y pulsas **Calcular**: solo se calcula lo indicado. Al abrir o al cambiar un filtro no se calcula nada. Sin productos ni clase, **Calcular** pregunta antes de revisar todo el almacén. Lo que sale en *En recepciones o ensamblados* se ubica desde esas pantallas. El resto:
+El stock de BC que no está en ninguna ubicación, lote a lote, en una sola lista. Cada línea dice producto, lote, *Origen*, *Documento*, caducidad y *Cantidad a ubicar* con su unidad y su desglose en palés y cajas. El *Origen* es la última entrada de BC que metió el stock, y *Documento* su número (el albarán de compra, el ensamblado, el diario…); se puede filtrar por los dos:
+
+- **Compra**: un albarán de compra.
+- **Ensamblado** / **Producción**: la salida de un ensamblado o de una orden de producción.
+- **Ajuste**: un ajuste positivo, desde un diario de productos o el inventario físico.
+- **Traspaso**: la entrada de un pedido de transferencia desde otro almacén.
+- **Devolución de venta**: mercancía que devuelve un cliente.
+- **Devolución de consumo**: material que se había consumido en un ensamblado o una orden de producción y vuelve al almacén.
+- **Quitado en SGA**: se sacó de su hueco (vaciar, quitar, recuento a la baja); sin documento.
+
+Lo que espera en *Ubicar recepciones* o *Ubicar ensamblados* no sale aquí: se ubica desde esas pantallas. Si un lote tiene una parte allí y otra sin documento, aquí sale solo esa otra parte. Así cada cosa está en una sola pantalla. Las columnas del cuadre (*Stock BC*, *Ubicado*, *Sin ubicar*) están ocultas; se sacan con *Personalizar*.
+
+Los productos marcados como *Producto Tianna* y los de la categoría 820 no salen nunca. De un lote que SGA no ha movido nunca, solo cuenta lo que ha entrado desde la *Fecha inicio SGA*: lo anterior lo coloca la carga inicial. Si SGA ya ha movido el lote (por ejemplo, se ha quitado de un hueco), sale todo lo que le falta. Al abrir ya sale todo lo sin ubicar del almacén por defecto; mientras calcula, la barra avanza por los lotes con algo sin ubicar (los que cuadran no se revisan). Arriba puedes acotar por *Almacén*, *Productos* (uno, un filtro como `1000..1999`, o varios marcados al pulsar la flecha) y *Clase de artículo*: al cambiarlos se vuelve a calcular solo. **Actualizar** lo recalcula con lo que haya cambiado mientras tanto.
 
 - **Ubicar**: abre *Ubicar producto* con todo puesto.
 - **Ubicar seleccionadas**: busca hueco para varias líneas a la vez (cada palé a un hueco vacío y el resto junto). Se puede simular antes. Al terminar dice lo ubicado y, de lo que no cabe, por qué.
@@ -218,7 +230,7 @@ Las pilas de órdenes no cuentan las reposiciones. Los grupos *Ubicaciones*, *Co
 - **Subir prioridad** / **Bajar prioridad**: cuanto mayor, antes sale. Cambian a la vez todas las órdenes del pedido.
 - **Cambiar playa**: elige la playa donde se dejan las órdenes seleccionadas. Solo cambia las que aún no se han empezado; el mensaje dice cuántas no. También está en *Órdenes de picking SGA*.
 
-Con *Exigir asignación de picking* activada en la configuración, las órdenes nacen *Pendiente de asignar*, cada preparador solo ve las suyas y solo reparten los usuarios marcados como **Responsable picking SGA**. Sin ella, cualquiera coge la siguiente sin asignar o se la asigna.
+Con *Exigir asignación de picking* activada en la configuración, las órdenes nacen *Pendiente de asignar*, cada preparador solo ve las suyas y solo asignan los usuarios marcados como **Responsable picking SGA**. Sin ella, cualquiera coge la siguiente sin asignar o se la asigna.
 
 ### Líneas retenidas
 
@@ -236,7 +248,7 @@ Una línea saltada dos veces queda **retenida**: el preparador ya no la ve, pero
 
 En **Configuración de usuarios**, en la línea de cada usuario:
 
-- **Responsable picking SGA**: reparte órdenes y cambia prioridades cuando se exige asignación. Manda la casilla, no el conjunto de permisos.
+- **Responsable picking SGA**: asigna órdenes y cambia prioridades cuando se exige asignación. Manda la casilla, no el conjunto de permisos.
 - **Carretillero SGA**: recibe reposiciones y no pedidos (apartado 3).
 
 ### Etiquetas de ubicación
@@ -259,7 +271,7 @@ La ficha y la lista de productos llevan *Existencias SGA* al lado de *Inventario
 
 ### Ubicaciones SGA
 
-Los huecos con su ocupación: gris vacía, verde con hueco, amarillo llena y rojo bloqueada. El *% ocupación* va en verde por debajo del 80 %, en ámbar del 80 al 99 % y en rojo desde el 100 %; sin capacidad (0, sin límite), sin color. Vistas por estado y por tipo, y *Reservadas* y *Sin tipo*. Acciones: **Cambiar en bloque**, **Imprimir etiquetas**, **Liberar reserva**, **Bloquear / desbloquear** y **Recalcular ocupación**. En la ficha, además, **Vaciar ubicación** (todo queda sin ubicar; el stock de BC no cambia), sus movimientos y el contenido (con la cantidad también en la unidad de venta, como en *Contenido de ubicaciones*), que solo se mira: se traslada y se bloquea desde *Contenido de ubicaciones*. Desde *Consultas* solo se mira: ni esas acciones ni la ficha cambian nada; se hace desde *Configuración*.
+Los huecos con su ocupación: gris vacía, verde con hueco, amarillo llena y rojo bloqueada. El *% ocupación* va en verde por debajo del 80 %, en ámbar del 80 al 99 % y en rojo desde el 100 %; sin capacidad (0, sin límite), sin color. Vistas por estado y por tipo, y *Reservadas* y *Sin tipo*. Acciones: **Cambiar en bloque**, **Imprimir etiquetas**, **Liberar reserva**, **Bloquear / desbloquear** y **Recalcular ocupación**. En la ficha, además, **Vaciar ubicación** (todo queda sin ubicar; el stock de BC no cambia), sus movimientos y el contenido (con la cantidad también en la unidad de venta, como en *Contenido de ubicaciones*), que solo se mira: se traslada y se bloquea desde *Contenido de ubicaciones*. En la lista y en la ficha, el panel *Últimos movimientos de la ubicación* enseña lo que ha entrado y lo que ha salido; lo vaciado sale como *Salida* sin destino. Desde *Consultas* solo se mira: ni esas acciones ni la ficha cambian nada; se hace desde *Configuración*.
 
 ### Contenido de ubicaciones
 
@@ -281,7 +293,7 @@ Hay tres bloqueos, y quitar uno no quita los otros:
 ### Mapas
 
 - **Mapa de almacén**: una rejilla por pasillo, una fila por altura y una columna por estantería, con los colores de estado y en azul (*RESERV*) las reservadas para una entrada. Pulsar una celda abre su contenido. Con *Grupo IIEE*, las ubicaciones con algún producto de ese grupo llevan ◆ delante, las demás se apagan en gris, y *Ubicaciones con el grupo* dice cuántas son.
-- **Mapa 3D de almacén**: vistas *3D*, *Planta* y *Frente*. **Colorear por** estado, posición ABC, rotación ABC o caducidad. Cada bloque se llena desde abajo en su color hasta lo ocupado y lo libre queda en blanco; la vacía va entera en gris. Un fondo de pasillo va en rosa fuerte lo ocupado y rosa claro lo libre, y en *Planta* ocupa el hueco entero. El pasillo elegido se mantiene al cambiar entre *3D*, *Planta* y *Frente*; *Todos* vuelve a enseñarlos todos. **Buscar** marca en naranja un producto o una ubicación. **Grupo IIEE** lista los grupos de Impuestos Especiales de lo que hay en el almacén; al elegir uno se marcan en naranja las ubicaciones con productos de ese grupo, el resto se apaga y arriba sale cuántas son. Se combina con *Buscar*; al pasar el ratón por una ubicación se ven sus grupos. Con el ratón: pasar por encima enseña lo que hay, clic abre el contenido, doble clic aísla el pasillo, clic derecho vacía la ubicación y arrastrar una ubicación sobre otra de la misma zona traslada su contenido. La rueda acerca y aleja; en *Planta* y *Frente*, si con el zoom no cabe, salen barras abajo y a la derecha para moverse a los lados y arriba y abajo, y **Mayús + rueda** desplaza a los lados.
+- **Mapa 3D de almacén**: vistas *3D*, *Planta* y *Frente*. **Colorear por** estado, posición ABC, rotación ABC o caducidad. Cada bloque se llena desde abajo en su color hasta lo ocupado y lo libre queda en blanco; la vacía va entera en gris. Un fondo de pasillo va en rosa fuerte lo ocupado y rosa claro lo libre, y en *Planta* ocupa el hueco entero. El pasillo elegido se mantiene al cambiar entre *3D*, *Planta* y *Frente*; *Todos* vuelve a enseñarlos todos. **Buscar** marca en naranja un producto o una ubicación. **Grupo IIEE** lista todos los grupos de Impuestos Especiales que llevan los productos en su ficha, también los que aún no están en ninguna ubicación: un grupo nuevo sale en cuanto un producto lo tiene, al abrir el mapa o al refrescarlo. Al elegir uno se marcan en naranja las ubicaciones con productos de ese grupo, el resto se apaga y arriba sale cuántas son. Se combina con *Buscar*; al pasar el ratón por una ubicación se ven sus grupos, y en la ficha que sale, el de cada producto. Con el ratón: pasar por encima enseña lo que hay, clic abre el contenido, doble clic aísla el pasillo, clic derecho vacía la ubicación y arrastrar una ubicación sobre otra de la misma zona traslada su contenido. La rueda acerca y aleja; en *Planta* y *Frente*, si con el zoom no cabe, salen barras abajo y a la derecha para moverse a los lados y arriba y abajo, y **Mayús + rueda** desplaza a los lados.
 
 ### Movimientos de ubicación
 
@@ -337,7 +349,7 @@ Clasifica los productos por los palés que salen: **A** los que más, **C** los 
 |---|---|
 | No deja enviar el pedido | El mensaje dice por qué: lánzalo; termina o cancela su orden abierta; rellena el *Cód. palé por defecto* de los productos que dice; o ubica primero el stock. Si dice que no tiene nada pendiente de preparar, ya está todo recogido: falta pasarlo al pedido y registrar el envío. |
 | El preparador no ve lo que espera | El pedido no se ha enviado, no hay stock ubicado, está bloqueado o en la ubicación de ajustes, lo tiene reservado otra orden, o la línea está retenida. |
-| *Siguiente orden*: no tiene órdenes asignadas | Se exige asignación: el responsable reparte en *Asignar órdenes de picking*. |
+| *Siguiente orden*: no tiene órdenes asignadas | Se exige asignación: el responsable asigna en *Asignar órdenes de picking*. |
 | La orden está asignada a otro | El responsable la reasigna. |
 | El responsable no puede asignar | *Configuración de usuarios* > marca **Responsable picking SGA**. |
 | No puedo quitar la asignación | La orden está empezada: reasígnala. |
