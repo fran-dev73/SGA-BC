@@ -45,7 +45,7 @@ page 51123 "Ubicar Entradas SGA"
                 field(FiltroFechaDesde; FiltroFechaDesde)
                 {
                     Caption = 'Registrado desde';
-                    ToolTip = 'Primera fecha de registro que se mira. Nunca antes de la fecha de inicio de SGA de la configuración. En blanco, desde esa fecha; si tampoco la hay, sin límite y en recepciones salen todas las que aún tienen stock.';
+                    ToolTip = 'Primera fecha de registro que se mira. Nunca sale lo registrado antes de cerrar la carga inicial, ni nada mientras la carga no está cerrada. En blanco, sin límite: en recepciones salen todas las que aún tienen stock.';
                     ApplicationArea = All;
 
                     trigger OnValidate()

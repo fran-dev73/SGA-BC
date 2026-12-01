@@ -1,6 +1,7 @@
 namespace AntonioNadal.SGA;
 
 using Microsoft.Foundation.UOM;
+using Microsoft.Inventory.Item;
 using System.Text;
 using System.Utilities;
 
@@ -114,11 +115,11 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     end;
 
     /// <summary>
-    /// Resumen de ocupación de un almacén, o de una de sus zonas si prm_Zona no va en blanco:
-    /// cuántas ubicaciones tiene y cuántas están vacías, llenas o bloqueadas (ella o su zona:
-    /// el estado ya lo recoge).
+    /// Resumen de ocupación de un almacén, o de las zonas del filtro prm_FiltroZona (filtro de
+    /// BC) si no va en blanco: cuántas ubicaciones tiene y cuántas están vacías, llenas o
+    /// bloqueadas (ella o su zona: el estado ya lo recoge).
     /// </summary>
-    procedure ResumenUbicaciones(prm_Almacen: Code[10]; prm_Zona: Code[10]): Text
+    procedure ResumenUbicaciones(prm_Almacen: Code[10]; prm_FiltroZona: Text): Text
     var
         rUbicacionSGA: Record "Ubicacion SGA";
         total: Integer;
@@ -127,8 +128,8 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         bloqueadas: Integer;
     begin
         rUbicacionSGA.SetRange("Cod. Almacen", prm_Almacen);
-        if prm_Zona <> '' then
-            rUbicacionSGA.SetRange("Cod. Zona SGA", prm_Zona);
+        if prm_FiltroZona <> '' then
+            rUbicacionSGA.SetFilter("Cod. Zona SGA", prm_FiltroZona);
         total := rUbicacionSGA.Count();
         rUbicacionSGA.SetRange("Estado SGA", rUbicacionSGA."Estado SGA"::Vacia);
         vacias := rUbicacionSGA.Count();
@@ -177,37 +178,6 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         end;
     end;
 
-    /// <summary>
-    /// Elimina a mano las ubicaciones recibidas (la selección de la lista o la ficha). Primero
-    /// comprueba que todas están vacías y solo después pide confirmación: con contenido sale el
-    /// error sin preguntar. Sustituye al Eliminar estándar, cuya pregunta sale antes que
-    /// cualquier comprobación. Devuelve false si no se confirma.
-    /// </summary>
-    procedure EliminarConConfirmacion(var prm_Ubicacion: Record "Ubicacion SGA"): Boolean
-    var
-        cConfirmMgt: Codeunit "Confirm Management";
-        seleccionadas: Integer;
-        pregunta: Text;
-        EliminarUnaQst: Label '¿Desea eliminar la ubicación %1?', Comment = '%1 = ubicación';
-        EliminarVariasQst: Label '¿Desea eliminar las %1 ubicaciones seleccionadas?', Comment = '%1 = número de ubicaciones';
-    begin
-        if not prm_Ubicacion.FindSet() then
-            exit(false);
-        repeat
-            prm_Ubicacion.TestSePuedeEliminar();
-            seleccionadas += 1;
-        until prm_Ubicacion.Next() = 0;
-
-        if seleccionadas = 1 then
-            pregunta := StrSubstNo(EliminarUnaQst, prm_Ubicacion."Cod. Bin")
-        else
-            pregunta := StrSubstNo(EliminarVariasQst, seleccionadas);
-        if not cConfirmMgt.GetResponseOrDefault(pregunta, false) then
-            exit(false);
-
-        prm_Ubicacion.DeleteAll(true);
-        exit(true);
-    end;
 
     /// <summary>
     /// Genera ubicaciones en masa (Rep. "Generar Ubicaciones SGA") recorriendo los rangos de
@@ -546,6 +516,7 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         codigo: Code[20];
         entrada: Decimal;
         SinHuecoVacioTxt: Label 'No queda ningún hueco vacío que admita %1. La estrategia de esta entrada ("Solo hueco vacío") no usa huecos a medias: libere un hueco o cambie la estrategia en la configuración.', Comment = '%1 = producto';
+        SoloEnSusZonasTxt: Label 'Solo se busca en sus zonas reservadas: %1.', Comment = '%1 = zonas';
         SinUbicacionFijaTxt: Label '%1 no tiene ubicación fija con sitio ("Producto fijo" en la ubicación). La estrategia de esta entrada ("Solo ubicación fija") no busca en otras.', Comment = '%1 = producto';
     begin
         prm_Motivo := '';
@@ -555,13 +526,19 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         PickingCompleto := PickingDelProductoCompleto(prm_Almacen, prm_Producto);
 
         codigo := ProponerPorTipos(prm_Estrategia, prm_Excluidas, prm_Almacen, prm_Producto, prm_Lote, entrada, prm_Motivo);
+        prm_Motivo := MotivoConZona(prm_Almacen, prm_Producto, codigo, prm_Motivo);
 
         // Sin hueco, el porqué depende de la estrategia: las que solo miran una clase de hueco
         // dicen eso, no el recuento general (que contaría como válidos huecos que no buscan).
         if codigo = '' then
             case prm_Estrategia of
                 prm_Estrategia::"Solo Hueco Vacio":
-                    prm_Motivo := StrSubstNo(SinHuecoVacioTxt, prm_Producto);
+                    begin
+                        prm_Motivo := StrSubstNo(SinHuecoVacioTxt, prm_Producto);
+                        CargarZonasProducto(prm_Almacen, prm_Producto);
+                        if ZonasProducto.Count() > 0 then
+                            prm_Motivo += ' ' + StrSubstNo(SoloEnSusZonasTxt, TextoZonasProducto());
+                    end;
                 prm_Estrategia::"Solo Ubicacion Fija":
                     prm_Motivo := StrSubstNo(SinUbicacionFijaTxt, prm_Producto);
                 else
@@ -574,25 +551,57 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     /// <summary>
     /// La búsqueda por tipos de ProponerUbicacionCon: un tipo y, si no hay hueco, el otro, en el
     /// orden de TipoPorOrden (almacenamiento primero, o picking con FijarPickingPrimero); o solo
-    /// picking con ProponerEnPicking. Sin hueco devuelve '' sin explicar el porqué.
+    /// picking con ProponerEnPicking. Con FijarFondosAlFinal, todo eso primero sin los fondos de
+    /// pasillo y, si no hay hueco, solo en ellos (PasadasFondo). Sin hueco devuelve '' sin explicar
+    /// el porqué.
     /// </summary>
     local procedure ProponerPorTipos(prm_Estrategia: Enum "Estrategia Ubicacion SGA"; prm_Excluidas: Text; prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]; entrada: Decimal; var prm_Motivo: Text) codigo: Code[20]
     var
+        pasada: Integer;
         PrimerTipoTxt: Label '%1. %2', Comment = '%1 = tipo de ubicación, %2 = por qué ese hueco';
         SegundoTipoTxt: Label '%1: no queda sitio en %2. %3', Comment = '%1 = tipo de ubicación elegido, %2 = tipo en el que no quedaba sitio, %3 = por qué ese hueco';
     begin
-        if TipoForzado <> TipoForzado::" " then
-            codigo := ProponerDeTipo(TipoForzado, prm_Estrategia, prm_Excluidas, prm_Almacen, prm_Producto, prm_Lote, entrada, prm_Motivo)
-        else begin
-            codigo := ProponerDeTipo(TipoPorOrden(1), prm_Estrategia, prm_Excluidas, prm_Almacen, prm_Producto, prm_Lote, entrada, prm_Motivo);
-            if codigo <> '' then
-                prm_Motivo := StrSubstNo(PrimerTipoTxt, TipoPorOrden(1), prm_Motivo)
+        for pasada := 1 to PasadasFondo() do begin
+            SoloFondos := pasada = 2;
+            if TipoForzado <> TipoForzado::" " then
+                codigo := ProponerDeTipo(TipoForzado, prm_Estrategia, prm_Excluidas, prm_Almacen, prm_Producto, prm_Lote, entrada, prm_Motivo)
             else begin
-                codigo := ProponerDeTipo(TipoPorOrden(2), prm_Estrategia, prm_Excluidas, prm_Almacen, prm_Producto, prm_Lote, entrada, prm_Motivo);
+                codigo := ProponerDeTipo(TipoPorOrden(1), prm_Estrategia, prm_Excluidas, prm_Almacen, prm_Producto, prm_Lote, entrada, prm_Motivo);
                 if codigo <> '' then
-                    prm_Motivo := StrSubstNo(SegundoTipoTxt, TipoPorOrden(2), LowerCase(Format(TipoPorOrden(1))), prm_Motivo);
+                    prm_Motivo := StrSubstNo(PrimerTipoTxt, TipoPorOrden(1), prm_Motivo)
+                else begin
+                    codigo := ProponerDeTipo(TipoPorOrden(2), prm_Estrategia, prm_Excluidas, prm_Almacen, prm_Producto, prm_Lote, entrada, prm_Motivo);
+                    if codigo <> '' then
+                        prm_Motivo := StrSubstNo(SegundoTipoTxt, TipoPorOrden(2), LowerCase(Format(TipoPorOrden(1))), prm_Motivo);
+                end;
+            end;
+            if codigo <> '' then begin
+                SoloFondos := false;
+                exit;
             end;
         end;
+        SoloFondos := false;
+    end;
+
+    /// <summary>
+    /// Con true, las propuestas de esta instancia dejan los fondos de pasillo para el final: se
+    /// busca primero en todas las demás ubicaciones y solo si ninguna sirve en los fondos (carga
+    /// inicial). Lo aplica FiltrarCandidatas con SoloFondos, en cada pasada de PasadasFondo.
+    /// </summary>
+    procedure FijarFondosAlFinal(prm_FondosAlFinal: Boolean)
+    begin
+        FondosAlFinal := prm_FondosAlFinal;
+    end;
+
+    /// <summary>
+    /// Cuántas pasadas hace una búsqueda: 2 con FijarFondosAlFinal (sin fondos y luego solo
+    /// fondos, según SoloFondos), 1 si no (todas las ubicaciones).
+    /// </summary>
+    local procedure PasadasFondo(): Integer
+    begin
+        if FondosAlFinal then
+            exit(2);
+        exit(1);
     end;
 
     /// <summary>
@@ -772,46 +781,63 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     end;
 
     /// <summary>
-    /// Explica por qué no se ha podido proponer ningún hueco y qué hacer. La primera frase es
-    /// siempre la causa:
+    /// Explica por qué no se ha podido proponer ningún hueco y qué hacer:
     ///   - no hay ninguna ubicación de almacenamiento ni de picking (o de picking, con ProponerEnPicking);
-    ///   - las hay, pero ninguna sirve: cuántas por cada motivo (bloqueadas, sin sitio,
-    ///     reservadas a otro producto, con otro producto, con otro lote, esperando una
-    ///     reubicación, con sitio pero no vacías si la búsqueda solo usa huecos vacíos, o con
-    ///     sitio pero descartadas en esta búsqueda: ya propuestas a otras líneas del mismo
-    ///     desglose o la ubicación de origen). Si casi todas están sin sitio, se dice claramente
-    ///     que no queda espacio; si además el producto no tiene palé, que falta en su ficha,
-    ///     porque sin él no se mide lo que ocupa.
-    /// Clasifica cada ubicación con MotivoRechazo, la misma regla que la propuesta.
+    ///   - la mayoría están sin sitio y el producto no tiene palé: falta en su ficha, porque sin
+    ///     él no se mide lo que ocupa;
+    ///   - si no, "No hay sitio para…", una frase por tipo (almacenamiento y picking) con
+    ///     cuántas hay y cuántas por cada motivo (llenas o sin sitio, bloqueadas, reservadas a
+    ///     otra entrada o a otro producto, con otro producto o lote, esperando una reposición,
+    ///     picking del producto completo, con sitio pero no vacías si la búsqueda solo usa huecos
+    ///     vacíos, o descartadas en esta búsqueda), y al final "Para ubicarlo:" con lo que se
+    ///     puede hacer según esos motivos.
+    /// Clasifica cada ubicación con MotivoRechazo, la misma regla que la propuesta. Las de zonas
+    /// que no son para el producto (CargarZonasProducto) no se cuentan, y el mensaje dice a qué
+    /// zonas se limita: con las zonas reservadas al producto llenas, que no queda espacio en ellas.
     /// </summary>
     procedure ExplicarSinHuecoLote(prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]; prm_UM: Code[10]; prm_Cantidad: Decimal; prm_SoloVacios: Boolean): Text
     var
         rUbicacionSGA: Record "Ubicacion SGA";
         um: Code[10];
-        deUso: Integer;
+        deUso: array[2] of Integer;
         motivo: Integer;
+        t: Integer;
         entrada: Decimal;
-        cuenta: array[10] of Integer;
+        cuenta: array[2, 10] of Integer;
+        porTipo: Text;
         detalle: Text;
+        hacer: Text;
+        tiposLlenos: Text;
         donde: Text;
         deTipo: Text;
         AlmacenZonaTxt: Label '%1, zona %2', Comment = '%1 = almacén, %2 = zona';
+        ZonasDelProductoTxt: Label '%1, zonas reservadas al producto: %2', Comment = '%1 = almacén (y zona), %2 = zonas';
+        FueraDeReservadasTxt: Label '%1, fuera de las zonas reservadas a otros productos', Comment = '%1 = almacén (y zona)';
         AlmacenamientoOPickingTxt: Label 'almacenamiento ni de picking';
         SinUbicacionesTxt: Label 'No hay ninguna ubicación de %1 en el almacén %2. Ponga el "Tipo ubicación" a las ubicaciones donde se guarda la mercancía: Almacenamiento o Picking.', Comment = '%1 = tipo, %2 = almacén';
         SinPaleTxt: Label 'El producto %1 no tiene palé en su ficha y la capacidad de las ubicaciones se cuenta en palés: sin él, %2 %3 no se pueden medir. Ponga su palé en "Cód. palé por defecto".', Comment = '%1 = producto, %2 = cantidad, %3 = unidad';
-        SinEspacioTxt: Label 'No queda espacio (almacén %1): %2 de %3 ubicaciones están llenas o sin sitio para %4 %5.%6 Libere ubicaciones o configure más.', Comment = '%1 = almacén, %2 = sin sitio, %3 = total, %4 = cantidad, %5 = unidad, %6 = resto del detalle';
-        NingunaSirveTxt: Label 'Ninguna de las %1 ubicaciones del almacén %2 sirve para %3 %4:%5', Comment = '%1 = total, %2 = almacén, %3 = cantidad, %4 = unidad, %5 = detalle por motivo';
-        BloqueadasTxt: Label ' %1 bloqueadas;', Comment = '%1 = número';
-        ReservadasTxt: Label ' %1 reservadas a otro producto ("Producto fijo");', Comment = '%1 = número';
-        SinSitioTxt: Label ' %1 llenas o sin sitio;', Comment = '%1 = número';
-        OtroProductoTxt: Label ' %1 con otro producto (no aceptan mezcla);', Comment = '%1 = número';
-        OtroLoteTxt: Label ' %1 con otro lote (no aceptan mezcla de lotes);', Comment = '%1 = número';
-        ReubicacionTxt: Label ' %1 vacías, esperando una reposición de otro producto;', Comment = '%1 = número';
-        PickingCompletoTxt: Label ' %1 de picking, porque el producto ya ocupa todas las ubicaciones de picking que se le permiten;', Comment = '%1 = número';
-        YaPropuestasTxt: Label ' %1 con sitio, pero descartadas en esta búsqueda (ya propuestas a otras líneas o la ubicación de origen);', Comment = '%1 = número';
-        NoVaciasTxt: Label ' %1 con sitio, pero no vacías (aquí solo se usan huecos vacíos);', Comment = '%1 = número';
-        ReservadasEntradaTxt: Label ' %1 reservadas para otra entrada que se está ubicando;', Comment = '%1 = número';
-        DelRestoTxt: Label ' Del resto:';
+        SinSitioCabeceraTxt: Label 'No hay sitio para %1 %2 (almacén %3).', Comment = '%1 = cantidad, %2 = unidad, %3 = almacén (y zona)';
+        TipoTxt: Label ' %1 (%2 ubicaciones): %3.', Comment = '%1 = tipo de ubicación, %2 = número, %3 = detalle por motivo';
+        ParaUbicarloTxt: Label ' Para ubicarlo: %1.', Comment = '%1 = qué hacer';
+        TodasSinSitioTxt: Label 'todas llenas o sin sitio';
+        SinSitioTxt: Label '%1 llenas o sin sitio', Comment = '%1 = número';
+        BloqueadasTxt: Label '%1 bloqueadas', Comment = '%1 = número';
+        ReservadasEntradaTxt: Label '%1 reservadas para otra entrada que se está ubicando', Comment = '%1 = número';
+        ReservadasTxt: Label '%1 reservadas a otro producto ("Producto fijo")', Comment = '%1 = número';
+        OtroProductoTxt: Label '%1 con otro producto (no aceptan mezcla)', Comment = '%1 = número';
+        OtroLoteTxt: Label '%1 con otro lote (no aceptan mezcla de lotes)', Comment = '%1 = número';
+        ReubicacionTxt: Label '%1 vacías, esperando una reposición de otro producto', Comment = '%1 = número';
+        PickingCompletoTxt: Label '%1 libres, pero el producto ya ocupa su máximo de ubicaciones de picking (%2)', Comment = '%1 = número, %2 = máximo de picking por producto';
+        NoVaciasTxt: Label '%1 con sitio, pero no vacías (los palés solo van a huecos vacíos)', Comment = '%1 = número';
+        YaPropuestasTxt: Label '%1 con sitio, pero ya propuestas a otras líneas o son la de origen', Comment = '%1 = número';
+        OTipoTxt: Label '%1 o de %2', Comment = '%1 = tipo, %2 = otro tipo';
+        LiberarHacerTxt: Label 'libere o cree ubicaciones de %1', Comment = '%1 = tipo de ubicación';
+        PickingHacerTxt: Label 'suba "Máx. ubicaciones de picking por producto" (ahora %1)', Comment = '%1 = máximo actual';
+        NoVaciasHacerTxt: Label 'ubíquelo a mano con Ubicar producto en una de las que tienen sitio';
+        BloqueadasHacerTxt: Label 'desbloquee las ubicaciones o zonas que ya no lo necesiten';
+        ReservadasEntradaHacerTxt: Label 'libere las reservas de entradas que ya no se están ubicando (Liberar reserva en Ubicaciones SGA)';
+        ReservadasHacerTxt: Label 'quite el "Producto fijo" de las que ya no lo necesiten';
+        MezclaHacerTxt: Label 'marque "Permite mezcla de productos" o "Permite mezcla de lotes" donde se pueda mezclar';
     begin
         um := prm_UM;
         if um = '' then
@@ -825,6 +851,14 @@ codeunit 51101 "Gestion Ubicaciones SGA"
             rUbicacionSGA.SetRange("Cod. Zona SGA", ZonaDestino);
             donde := StrSubstNo(AlmacenZonaTxt, prm_Almacen, ZonaDestino);
         end;
+        // Solo cuentan las zonas del producto (CargarZonasProducto): si son suyas y se llenan, el
+        // mensaje dice que no queda sitio en ellas.
+        CargarZonasProducto(prm_Almacen, prm_Producto);
+        if ZonasProducto.Count() > 0 then
+            donde := StrSubstNo(ZonasDelProductoTxt, donde, TextoZonasProducto())
+        else
+            if not TempZonaReservada.IsEmpty() then
+                donde := StrSubstNo(FueraDeReservadasTxt, donde);
         if TipoForzado <> TipoForzado::" " then begin
             rUbicacionSGA.SetRange("Tipo Ubicacion", TipoForzado);
             deTipo := LowerCase(Format(TipoForzado));
@@ -838,55 +872,102 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         if not rUbicacionSGA.FindSet() then
             exit(StrSubstNo(SinUbicacionesTxt, deTipo, donde));
 
+        // Se cuenta por tipo (el ordinal: 1 picking, 2 almacenamiento) y por motivo. cuenta:
+        // 1 bloqueadas, 2 reservadas a otro producto, 3 descartadas en la búsqueda, 4 sin sitio,
+        // 5 otro producto, 6 otro lote, 7 esperando una reubicación, 8 picking del producto
+        // completo, 9 reservadas para otra entrada, 10 no vacías (búsqueda de vacíos).
         entrada := cUM.EnPales(prm_Producto, cUM.EnBase(prm_Producto, um, prm_Cantidad));
         repeat
-            deUso += 1;
             motivo := MotivoRechazo(rUbicacionSGA, prm_Producto, prm_Lote, rUbicacionSGA."Tipo Ubicacion", entrada);
-            case true of
-                (motivo = 0) and prm_SoloVacios and (rUbicacionSGA."Lineas Contenido" > 0):
-                    cuenta[10] += 1;
-                motivo = 0:
-                    cuenta[3] += 1;
-                motivo in [1, 2, 4, 5, 6, 7, 8, 9]:
-                    cuenta[motivo] += 1;
+            t := rUbicacionSGA."Tipo Ubicacion".AsInteger();
+            // Las de zonas que no son para el producto (11) no cuentan: no son sitio para él.
+            if (motivo <> 11) and (t in [1, 2]) then begin
+                deUso[t] += 1;
+                case true of
+                    (motivo = 0) and prm_SoloVacios and (rUbicacionSGA."Lineas Contenido" > 0):
+                        cuenta[t, 10] += 1;
+                    motivo = 0:
+                        cuenta[t, 3] += 1;
+                    motivo in [1, 2, 4, 5, 6, 7, 8, 9]:
+                        cuenta[t, motivo] += 1;
+                end;
             end;
         until rUbicacionSGA.Next() = 0;
+        if deUso[1] + deUso[2] = 0 then
+            exit(StrSubstNo(SinUbicacionesTxt, deTipo, donde));
 
-        // cuenta: 1 bloqueadas, 2 reservadas a otro producto, 3 descartadas en la búsqueda,
-        // 4 sin sitio, 5 otro producto, 6 otro lote, 7 esperando una reubicación, 8 picking del
-        // producto completo, 9 reservadas para otra entrada, 10 no vacías (búsqueda de vacíos).
-        if cuenta[8] > 0 then
-            detalle += StrSubstNo(PickingCompletoTxt, cuenta[8]);
-        if cuenta[1] > 0 then
-            detalle += StrSubstNo(BloqueadasTxt, cuenta[1]);
-        if cuenta[9] > 0 then
-            detalle += StrSubstNo(ReservadasEntradaTxt, cuenta[9]);
-        if cuenta[2] > 0 then
-            detalle += StrSubstNo(ReservadasTxt, cuenta[2]);
-        if cuenta[5] > 0 then
-            detalle += StrSubstNo(OtroProductoTxt, cuenta[5]);
-        if cuenta[6] > 0 then
-            detalle += StrSubstNo(OtroLoteTxt, cuenta[6]);
-        if cuenta[7] > 0 then
-            detalle += StrSubstNo(ReubicacionTxt, cuenta[7]);
-        if cuenta[10] > 0 then
-            detalle += StrSubstNo(NoVaciasTxt, cuenta[10]);
-        if cuenta[3] > 0 then
-            detalle += StrSubstNo(YaPropuestasTxt, cuenta[3]);
+        // Sin palé en la ficha, lo que ocupa se cuenta en unidades base y casi nunca cabe: si la
+        // mayoría están sin sitio, lo que falta es el palé.
+        if ((cuenta[1, 4] + cuenta[2, 4]) * 2 >= deUso[1] + deUso[2]) and (cUM.UMPale(prm_Producto) = '') then
+            exit(StrSubstNo(SinPaleTxt, prm_Producto, prm_Cantidad, um));
 
-        // Si la mayoría están sin sitio, lo que falta es espacio: se dice primero. Sin palé en la
-        // ficha, lo que ocupa se cuenta en unidades base y nunca cabe: lo que falta es el palé.
-        if cuenta[4] * 2 >= deUso then begin
-            if cUM.UMPale(prm_Producto) = '' then
-                exit(StrSubstNo(SinPaleTxt, prm_Producto, prm_Cantidad, um));
-            if detalle <> '' then
-                detalle := DelRestoTxt + detalle;
-            exit(StrSubstNo(SinEspacioTxt, donde, cuenta[4], deUso, prm_Cantidad, um, detalle));
-        end;
+        // Una frase por tipo, almacenamiento primero, con cuántas hay por cada motivo.
+        for t := 2 downto 1 do
+            if deUso[t] > 0 then begin
+                detalle := '';
+                if cuenta[t, 4] = deUso[t] then
+                    detalle := TodasSinSitioTxt
+                else begin
+                    AnadirCuenta(detalle, cuenta[t, 4], SinSitioTxt);
+                    AnadirCuenta(detalle, cuenta[t, 1], BloqueadasTxt);
+                    AnadirCuenta(detalle, cuenta[t, 9], ReservadasEntradaTxt);
+                    AnadirCuenta(detalle, cuenta[t, 2], ReservadasTxt);
+                    AnadirCuenta(detalle, cuenta[t, 5], OtroProductoTxt);
+                    AnadirCuenta(detalle, cuenta[t, 6], OtroLoteTxt);
+                    AnadirCuenta(detalle, cuenta[t, 7], ReubicacionTxt);
+                    if cuenta[t, 8] > 0 then
+                        AnadirTexto(detalle, StrSubstNo(PickingCompletoTxt, cuenta[t, 8], MaxPickingProducto), ', ');
+                    AnadirCuenta(detalle, cuenta[t, 10], NoVaciasTxt);
+                    AnadirCuenta(detalle, cuenta[t, 3], YaPropuestasTxt);
+                end;
+                porTipo += StrSubstNo(TipoTxt, "Tipo Ubicacion SGA".FromInteger(t), deUso[t], detalle);
+            end;
 
-        if cuenta[4] > 0 then
-            detalle += StrSubstNo(SinSitioTxt, cuenta[4]);
-        exit(StrSubstNo(NingunaSirveTxt, deUso, donde, prm_Cantidad, um, detalle));
+        // Qué hacer, según lo que lo impide.
+        if cuenta[2, 4] > 0 then
+            tiposLlenos := LowerCase(Format("Tipo Ubicacion SGA"::Almacenamiento));
+        if cuenta[1, 4] > 0 then
+            if tiposLlenos = '' then
+                tiposLlenos := LowerCase(Format("Tipo Ubicacion SGA"::Picking))
+            else
+                tiposLlenos := StrSubstNo(OTipoTxt, tiposLlenos, LowerCase(Format("Tipo Ubicacion SGA"::Picking)));
+        if tiposLlenos <> '' then
+            AnadirTexto(hacer, StrSubstNo(LiberarHacerTxt, tiposLlenos), '; ');
+        if cuenta[1, 8] > 0 then
+            AnadirTexto(hacer, StrSubstNo(PickingHacerTxt, MaxPickingProducto), '; ');
+        if cuenta[1, 10] + cuenta[2, 10] > 0 then
+            AnadirTexto(hacer, NoVaciasHacerTxt, '; ');
+        if cuenta[1, 1] + cuenta[2, 1] > 0 then
+            AnadirTexto(hacer, BloqueadasHacerTxt, '; ');
+        if cuenta[1, 9] + cuenta[2, 9] > 0 then
+            AnadirTexto(hacer, ReservadasEntradaHacerTxt, '; ');
+        if cuenta[1, 2] + cuenta[2, 2] > 0 then
+            AnadirTexto(hacer, ReservadasHacerTxt, '; ');
+        if cuenta[1, 5] + cuenta[2, 5] + cuenta[1, 6] + cuenta[2, 6] > 0 then
+            AnadirTexto(hacer, MezclaHacerTxt, '; ');
+        if hacer <> '' then
+            hacer := StrSubstNo(ParaUbicarloTxt, hacer);
+
+        exit(StrSubstNo(SinSitioCabeceraTxt, prm_Cantidad, um, donde) + porTipo + hacer);
+    end;
+
+    /// <summary>
+    /// Para ExplicarSinHuecoLote: añade "prm_Cuantas + etiqueta" a la lista, si hay alguna.
+    /// </summary>
+    local procedure AnadirCuenta(var prm_Texto: Text; prm_Cuantas: Integer; prm_Etiqueta: Text)
+    begin
+        if prm_Cuantas > 0 then
+            AnadirTexto(prm_Texto, StrSubstNo(prm_Etiqueta, prm_Cuantas), ', ');
+    end;
+
+    /// <summary>
+    /// Añade prm_Parte a prm_Texto, con prm_Separador delante si ya tenía algo.
+    /// </summary>
+    local procedure AnadirTexto(var prm_Texto: Text; prm_Parte: Text; prm_Separador: Text)
+    begin
+        if prm_Texto <> '' then
+            prm_Texto += prm_Separador;
+        prm_Texto += prm_Parte;
     end;
 
     /// <summary>
@@ -922,42 +1003,61 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     /// reservados a ese producto y luego el siguiente libre de la ruta. Mismas reglas que la
     /// propuesta, pero solo huecos vacíos.
     ///
-    /// Los huecos sin producto fijo se recorren con un cursor por tipo que solo avanza y que vive
-    /// en esta instancia del codeunit. Vale porque, vacío y sin producto fijo, un hueco admite un
-    /// palé de cualquiera: el que se salta una vez no le sirve a nadie después. Así no se recorre
-    /// la nave entera por cada palé. Para volver a empezar, Clear de la instancia. Con el picking
-    /// del producto completo (FijarPickingPrimero) no se mueve el cursor de picking: ese hueco
-    /// sigue sirviendo al siguiente producto.
+    /// Los huecos sin producto fijo se recorren con un cursor por tipo y por grupo de zonas del
+    /// producto (SiguienteHuecoRuta) que solo avanza y que vive en esta instancia del codeunit.
+    /// Vale porque, vacío, sin producto fijo y de las zonas del producto, un hueco admite un palé
+    /// de cualquiera del mismo grupo: el que se salta una vez no le sirve a nadie de ese grupo
+    /// después. Así no se recorre la nave entera por cada palé. Para volver a empezar, Clear de la
+    /// instancia. Con el picking del producto completo (FijarPickingPrimero) no se mueve el
+    /// cursor de picking: ese hueco sigue sirviendo al siguiente producto.
+    ///
+    /// Con FijarFondosAlFinal, los fondos de pasillo solo se miran agotado todo lo demás, y en
+    /// ellos no se busca uno vacío sino el primero con sitio para un palé de prm_Lote: un fondo
+    /// lleva varios palés y es el último recurso, así que se llena.
     /// </summary>
-    procedure ProponerHuecoPaleRuta(prm_Almacen: Code[10]; prm_Producto: Code[20]; var prm_Motivo: Text): Code[20]
+    procedure ProponerHuecoPaleRuta(prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]; var prm_Motivo: Text): Code[20]
     var
         rFijo: Record "Ubicacion SGA";
         orden: Integer;
+        pasada: Integer;
         tipo: Enum "Tipo Ubicacion SGA";
+        codigo: Code[20];
         HuecoReservadoLbl: Label '%1: hueco reservado al producto.', Comment = '%1 = tipo de ubicación';
         HuecoRutaLbl: Label '%1: hueco vacío siguiendo la ruta.', Comment = '%1 = tipo de ubicación';
     begin
         PickingCompleto := PickingDelProductoCompleto(prm_Almacen, prm_Producto);
-        for orden := 1 to 2 do begin
-            tipo := TipoPorOrden(orden);
-            // Un palé completo ocupa uno.
-            FiltrarCandidatas(rFijo, prm_Almacen, tipo, '');
-            rFijo.SetRange("Producto Fijo", prm_Producto);
-            if rFijo.FindSet() then
-                repeat
-                    if VaciaYAdmite(rFijo, prm_Producto, tipo) then begin
-                        prm_Motivo := StrSubstNo(HuecoReservadoLbl, tipo);
-                        exit(rFijo."Cod. Bin");
+        for pasada := 1 to PasadasFondo() do begin
+            SoloFondos := pasada = 2;
+            for orden := 1 to 2 do begin
+                tipo := TipoPorOrden(orden);
+                if SoloFondos then begin
+                    codigo := BuscarLibre(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '', false);
+                    // Los fondos solo se usan en la carga inicial, que no enseña lo ubicado: sin motivo.
+                    if codigo <> '' then begin
+                        SoloFondos := false;
+                        exit(codigo);
                     end;
-                until rFijo.Next() = 0;
+                end else begin
+                    // Un palé completo ocupa uno.
+                    FiltrarCandidatas(rFijo, prm_Almacen, tipo, '');
+                    rFijo.SetRange("Producto Fijo", prm_Producto);
+                    if rFijo.FindSet() then
+                        repeat
+                            if VaciaYAdmite(rFijo, prm_Producto, tipo) then begin
+                                prm_Motivo := MotivoConZona(prm_Almacen, prm_Producto, rFijo."Cod. Bin", StrSubstNo(HuecoReservadoLbl, tipo));
+                                exit(rFijo."Cod. Bin");
+                            end;
+                        until rFijo.Next() = 0;
 
-            if PickingCompleto and (tipo = tipo::Picking) then
-                continue;
-            if SiguienteHuecoRuta(orden, prm_Almacen, prm_Producto) then begin
-                prm_Motivo := StrSubstNo(HuecoRutaLbl, tipo);
-                exit(HuecoRuta[orden]."Cod. Bin");
+                    if not (PickingCompleto and (tipo = tipo::Picking)) then
+                        if SiguienteHuecoRuta(orden, prm_Almacen, prm_Producto) then begin
+                            prm_Motivo := MotivoConZona(prm_Almacen, prm_Producto, HuecoRuta."Cod. Bin", StrSubstNo(HuecoRutaLbl, tipo));
+                            exit(HuecoRuta."Cod. Bin");
+                        end;
+                end;
             end;
         end;
+        SoloFondos := false;
         exit('');
     end;
 
@@ -966,68 +1066,75 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     /// donde no se busca precisión): primero donde ya está el producto, después el primer hueco
     /// vacío de la ruta y si no el primero con sitio; en almacenamiento y luego en picking. Cuenta
     /// el lote como un palé, porque una materia prima sin palé en su ficha contaría cada unidad
-    /// como un palé y no cabría en ningún sitio. En blanco y prm_Motivo si no hay ninguno.
+    /// como un palé y no cabría en ningún sitio. En blanco si no hay ninguno.
     /// </summary>
-    procedure ProponerSitioLote(prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]; var prm_Motivo: Text): Code[20]
+    procedure ProponerSitioLote(prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Lote: Code[50]): Code[20]
     var
         tipo: Enum "Tipo Ubicacion SGA";
         orden: Integer;
+        pasada: Integer;
         codigo: Code[20];
-        JuntoMismoProductoLbl: Label '%1: junto al mismo producto.', Comment = '%1 = tipo de ubicación';
-        HuecoVacioLbl: Label '%1: hueco vacío siguiendo la ruta.', Comment = '%1 = tipo de ubicación';
-        HuecoConSitioLbl: Label '%1: primer hueco con sitio de la ruta.', Comment = '%1 = tipo de ubicación';
-        SinSitioLbl: Label 'No hay ninguna ubicación de almacenamiento ni de picking que lo admita.';
     begin
-        for orden := 1 to 2 do begin
-            if orden = 1 then
-                tipo := tipo::Almacenamiento
-            else
-                tipo := tipo::Picking;
-            codigo := BuscarConsolidacion(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '');
-            if codigo <> '' then begin
-                prm_Motivo := StrSubstNo(JuntoMismoProductoLbl, tipo);
-                exit(codigo);
-            end;
-            codigo := BuscarLibre(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '', true);
-            if codigo <> '' then begin
-                prm_Motivo := StrSubstNo(HuecoVacioLbl, tipo);
-                exit(codigo);
-            end;
-            codigo := BuscarLibre(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '', false);
-            if codigo <> '' then begin
-                prm_Motivo := StrSubstNo(HuecoConSitioLbl, tipo);
-                exit(codigo);
+        // Con FijarFondosAlFinal, primero sin los fondos de pasillo y luego solo en ellos.
+        for pasada := 1 to PasadasFondo() do begin
+            SoloFondos := pasada = 2;
+            for orden := 1 to 2 do begin
+                if orden = 1 then
+                    tipo := tipo::Almacenamiento
+                else
+                    tipo := tipo::Picking;
+                codigo := BuscarConsolidacion(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '');
+                if codigo = '' then
+                    codigo := BuscarLibre(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '', true);
+                if codigo = '' then
+                    codigo := BuscarLibre(prm_Almacen, prm_Producto, prm_Lote, tipo, 1, '', false);
+                if codigo <> '' then begin
+                    SoloFondos := false;
+                    exit(codigo);
+                end;
             end;
         end;
-        prm_Motivo := SinSitioLbl;
+        SoloFondos := false;
         exit('');
     end;
 
     /// <summary>
-    /// Avanza el cursor del tipo prm_Orden (el de TipoPorOrden) hasta el siguiente
-    /// hueco vacío sin producto fijo que admite un palé del producto. False si ya no queda.
+    /// Deja en HuecoRuta el siguiente hueco vacío sin producto fijo que admite un palé del
+    /// producto, en el tipo prm_Orden (el de TipoPorOrden). Hay un cursor por tipo y por grupo de
+    /// zonas del producto (CargarZonasProducto): un hueco de una zona reservada que un producto
+    /// se salta puede servir a otro de otro grupo. Cada cursor recuerda el último hueco que dio y
+    /// sigue desde él. False si ya no queda.
     /// </summary>
     local procedure SiguienteHuecoRuta(prm_Orden: Integer; prm_Almacen: Code[10]; prm_Producto: Code[20]): Boolean
+    var
+        clave: Text;
+        ultimo: Code[20];
+        hay: Boolean;
     begin
-        if HuecosRutaAgotados[prm_Orden] then
+        CargarZonasProducto(prm_Almacen, prm_Producto);
+        // Los fondos van aparte (SoloFondos): un cursor que los salta no vale para buscarlos.
+        clave := Format(prm_Orden) + '|' + Format(SoloFondos) + '|' + TextoZonasProducto();
+        if HuecosRutaAgotados.Contains(clave) then
             exit(false);
 
-        if not HuecoRutaPosicionado[prm_Orden] then begin
-            FiltrarCandidatas(HuecoRuta[prm_Orden], prm_Almacen, TipoPorOrden(prm_Orden), '');
-            HuecoRuta[prm_Orden].SetRange("Producto Fijo", '');
-            HuecoRutaPosicionado[prm_Orden] := true;
-            if not HuecoRuta[prm_Orden].FindSet() then begin
-                HuecosRutaAgotados[prm_Orden] := true;
-                exit(false);
-            end;
-        end;
+        HuecoRuta.Reset();
+        FiltrarCandidatas(HuecoRuta, prm_Almacen, TipoPorOrden(prm_Orden), '');
+        HuecoRuta.SetRange("Producto Fijo", '');
+        // Get trae los campos de la clave de recorrido del último hueco; Find sigue desde él.
+        if UltimoHuecoRuta.Get(clave, ultimo) and HuecoRuta.Get(prm_Almacen, ultimo) then
+            hay := HuecoRuta.Find('=>')
+        else
+            hay := HuecoRuta.FindSet();
 
-        repeat
-            if VaciaYAdmite(HuecoRuta[prm_Orden], prm_Producto, TipoPorOrden(prm_Orden)) then
-                exit(true);
-        until HuecoRuta[prm_Orden].Next() = 0;
+        if hay then
+            repeat
+                if VaciaYAdmite(HuecoRuta, prm_Producto, TipoPorOrden(prm_Orden)) then begin
+                    UltimoHuecoRuta.Set(clave, HuecoRuta."Cod. Bin");
+                    exit(true);
+                end;
+            until HuecoRuta.Next() = 0;
 
-        HuecosRutaAgotados[prm_Orden] := true;
+        HuecosRutaAgotados.Add(clave);
         exit(false);
     end;
 
@@ -1184,6 +1291,9 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         prm_Ubicacion.SetRange("Tipo Ubicacion", prm_Tipo);
         if ZonaDestino <> '' then
             prm_Ubicacion.SetRange("Cod. Zona SGA", ZonaDestino);
+        // Fondos al final (FijarFondosAlFinal): en cada pasada, o sin fondos o solo fondos.
+        if FondosAlFinal then
+            prm_Ubicacion.SetRange(Fondo, SoloFondos);
         if prm_Excluidas <> '' then
             prm_Ubicacion.SetFilter("Cod. Bin", prm_Excluidas);
     end;
@@ -1200,7 +1310,8 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     /// <summary>
     /// Por qué una ubicación no puede recibir el producto al proponer, en el orden en que se
     /// comprueba: 0 = sí puede; 3 = no es del tipo que se busca (o no tiene tipo, o es de otra
-    /// zona que la de ProponerEnZona); después la regla de la ubicación, la misma que al
+    /// zona que la de ProponerEnZona); 11 = es de una zona que no es para el producto
+    /// (CargarZonasProducto); después la regla de la ubicación, la misma que al
     /// registrar (Ubicacion SGA.MotivoRechazoEntrada: 1 bloqueada, 9 reservada para otra entrada,
     /// 2 reservada a otro producto, 5 y 6 mezcla, 4 sin sitio); y, solo de la propuesta,
     ///   8 = de picking, y el producto ya ocupa las que permite FijarPickingPrimero;
@@ -1223,6 +1334,10 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         // Fuera de la zona a la que se limita la búsqueda (ProponerEnZona), tampoco toca.
         if (ZonaDestino <> '') and (prm_Ubicacion."Cod. Zona SGA" <> ZonaDestino) then
             exit(3);
+        // Zonas reservadas: el producto solo va a las suyas, y a una reservada solo el suyo.
+        CargarZonasProducto(prm_Ubicacion."Cod. Almacen", prm_Producto);
+        if not ZonaAdmiteProducto(prm_Ubicacion."Cod. Zona SGA") then
+            exit(11);
 
         motivo := prm_Ubicacion.MotivoRechazoEntrada(prm_Producto, prm_Lote, prm_Entrada, ParaReserva, false, ZonasBloqueadas, cUM, rContenido);
         if motivo <> 0 then
@@ -1242,6 +1357,119 @@ codeunit 51101 "Gestion Ubicaciones SGA"
             if rLineaPicking.HayReposicionPendiente(prm_Ubicacion."Cod. Almacen", prm_Ubicacion."Cod. Bin", prm_Producto, true) then
                 exit(7);
         exit(0);
+    end;
+
+    /// <summary>
+    /// Por qué no se debería dejar el producto en la ubicación por la reserva de zonas
+    /// (CargarZonasProducto), para avisar al registrar: dejarlo a mano fuera de su zona se avisa
+    /// pero no se impide. En blanco si la zona es para el producto o si la ubicación no tiene tipo
+    /// (muelles, ajustes): la reserva dice dónde se guarda, no por dónde pasa.
+    /// </summary>
+    procedure AvisoZonaProducto(var prm_Ubicacion: Record "Ubicacion SGA"; prm_Producto: Code[20]): Text
+    var
+        FueraDeSusZonasTxt: Label 'El producto %1 tiene reservadas las zonas %2, y la ubicación %3 no es de ellas.', Comment = '%1 = producto, %2 = zonas, %3 = ubicación';
+        ZonaDeOtrosTxt: Label 'La ubicación %1 es de la zona %2, reservada a otros productos.', Comment = '%1 = ubicación, %2 = zona';
+    begin
+        if prm_Ubicacion."Tipo Ubicacion" = prm_Ubicacion."Tipo Ubicacion"::" " then
+            exit('');
+        CargarZonasProducto(prm_Ubicacion."Cod. Almacen", prm_Producto);
+        if ZonaAdmiteProducto(prm_Ubicacion."Cod. Zona SGA") then
+            exit('');
+        if ZonasProducto.Count() > 0 then
+            exit(StrSubstNo(FueraDeSusZonasTxt, prm_Producto, TextoZonasProducto(), prm_Ubicacion."Cod. Bin"));
+        exit(StrSubstNo(ZonaDeOtrosTxt, prm_Ubicacion."Cod. Bin", prm_Ubicacion."Cod. Zona SGA"));
+    end;
+
+    /// <summary>
+    /// La reserva de zonas para un producto: lee las zonas reservadas del almacén (Zona
+    /// SGA.ReservadaAProductos) y deja en ZonasProducto las que admiten el producto
+    /// (AdmiteProducto). La regla (ZonaAdmiteProducto): un producto que cumple alguna solo va a
+    /// esas; uno que no cumple ninguna, nunca va a una zona reservada. Al proponer, lo que no la
+    /// cumple no se propone (MotivoRechazo); al registrar solo se avisa (AvisoZonaProducto).
+    /// No vuelve a leer nada si el almacén y el producto son los de la última vez; las zonas del
+    /// almacén se leen una vez por instancia y almacén, como los bloqueos de zona.
+    /// </summary>
+    local procedure CargarZonasProducto(prm_Almacen: Code[10]; prm_Producto: Code[20])
+    var
+        rZona: Record "Zona SGA";
+        rItem: Record Item;
+    begin
+        if (prm_Almacen = AlmacenZonas) and (prm_Producto = ProductoZonas) then
+            exit;
+
+        if prm_Almacen <> AlmacenZonas then begin
+            TempZonaReservada.DeleteAll();
+            rZona.SetRange("Cod. Almacen", prm_Almacen);
+            rZona.SetLoadFields("Clase Articulo Reservada", "Descripcion Reservada");
+            if rZona.FindSet() then
+                repeat
+                    if rZona.ReservadaAProductos() then begin
+                        TempZonaReservada := rZona;
+                        TempZonaReservada.Insert();
+                    end;
+                until rZona.Next() = 0;
+            AlmacenZonas := prm_Almacen;
+        end;
+
+        ProductoZonas := prm_Producto;
+        Clear(ZonasProducto);
+        if TempZonaReservada.IsEmpty() then
+            exit;
+        rItem.SetLoadFields(Description, "Clase de articulo");
+        if not rItem.Get(prm_Producto) then
+            exit;
+        if TempZonaReservada.FindSet() then
+            repeat
+                if TempZonaReservada.AdmiteProducto(rItem) then
+                    ZonasProducto.Add(TempZonaReservada.Code);
+            until TempZonaReservada.Next() = 0;
+    end;
+
+    /// <summary>
+    /// El porqué de un hueco propuesto, con la zona delante si el producto tiene zonas reservadas
+    /// (CargarZonasProducto): así quien ubica ve que el producto va a su sitio. Sin hueco o sin
+    /// zonas reservadas, el porqué tal cual.
+    /// </summary>
+    local procedure MotivoConZona(prm_Almacen: Code[10]; prm_Producto: Code[20]; prm_Codigo: Code[20]; prm_Motivo: Text): Text
+    var
+        rUbicacionSGA: Record "Ubicacion SGA";
+        ZonaDelProductoTxt: Label 'Zona %1, reservada a este producto. %2', Comment = '%1 = zona, %2 = por qué ese hueco';
+    begin
+        if prm_Codigo = '' then
+            exit(prm_Motivo);
+        CargarZonasProducto(prm_Almacen, prm_Producto);
+        if ZonasProducto.Count() = 0 then
+            exit(prm_Motivo);
+        exit(StrSubstNo(ZonaDelProductoTxt, rUbicacionSGA.ZonaDe(prm_Almacen, prm_Codigo), prm_Motivo));
+    end;
+
+    /// <summary>
+    /// Si la zona prm_Zona es sitio para el producto cargado en CargarZonasProducto: con zonas
+    /// propias, solo ellas; sin ellas, cualquiera menos las reservadas. Sin zona cuenta como no
+    /// reservada.
+    /// </summary>
+    local procedure ZonaAdmiteProducto(prm_Zona: Code[10]): Boolean
+    begin
+        if ZonasProducto.Count() > 0 then
+            exit(ZonasProducto.Contains(prm_Zona));
+        if prm_Zona = '' then
+            exit(true);
+        exit(not TempZonaReservada.Get(AlmacenZonas, prm_Zona));
+    end;
+
+    /// <summary>
+    /// Las zonas del producto cargado en CargarZonasProducto, separadas por comas, para los
+    /// mensajes. En blanco si no tiene.
+    /// </summary>
+    local procedure TextoZonasProducto() texto: Text
+    var
+        zona: Code[10];
+    begin
+        foreach zona in ZonasProducto do
+            if texto = '' then
+                texto := zona
+            else
+                texto += ', ' + zona;
     end;
 
     /// <summary>
@@ -1379,10 +1607,19 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     end;
 
     var
-        // Cursores de ProponerHuecoPaleRuta, uno por orden de TipoPorOrden: el último
-        // hueco vacío mirado en la ruta.
-        HuecoRuta: array[2] of Record "Ubicacion SGA";
+        // Cursores de ProponerHuecoPaleRuta (SiguienteHuecoRuta), uno por tipo y grupo de zonas:
+        // HuecoRuta, el hueco que acaba de dar; UltimoHuecoRuta, el último que dio cada cursor;
+        // HuecosRutaAgotados, los que ya no tienen más.
+        HuecoRuta: Record "Ubicacion SGA";
+        // Reserva de zonas (CargarZonasProducto): las zonas reservadas del almacén AlmacenZonas y,
+        // de ellas, ZonasProducto, las que admiten el producto ProductoZonas.
+        TempZonaReservada: Record "Zona SGA" temporary;
         cUM: Codeunit "Unidades Producto SGA";
+        UltimoHuecoRuta: Dictionary of [Text, Code[20]];
+        HuecosRutaAgotados: List of [Text];
+        ZonasProducto: List of [Code[10]];
+        AlmacenZonas: Code[10];
+        ProductoZonas: Code[20];
         // Para quién se propone (FijarReserva): sus propias reservas no cuentan como ocupadas.
         ParaReserva: Text;
         // Zona a la que ProponerEnZona limita la propuesta mientras dura; en blanco, todas.
@@ -1390,14 +1627,16 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         // Tipo al que ProponerEnPicking limita la propuesta mientras dura; en blanco, almacenamiento
         // y luego picking.
         TipoForzado: Enum "Tipo Ubicacion SGA";
-        HuecoRutaPosicionado: array[2] of Boolean;
         // Orden de tipos de TipoPorOrden: picking antes que almacenamiento (FijarPickingPrimero).
         PickingPrimero: Boolean;
         // Ubicaciones de picking que puede ocupar cada producto (FijarPickingPrimero); 0, sin
         // límite. PickingCompleto: si el producto de la propuesta en curso ya las ocupa.
         MaxPickingProducto: Integer;
         PickingCompleto: Boolean;
-        HuecosRutaAgotados: array[2] of Boolean;
+        // Fondos de pasillo al final (FijarFondosAlFinal) y si la pasada en curso es la de los
+        // fondos (FiltrarCandidatas).
+        FondosAlFinal: Boolean;
+        SoloFondos: Boolean;
         // Si cada zona ya leída está bloqueada (EsUtilizable), para toda la instancia.
         ZonasBloqueadas: Dictionary of [Text, Boolean];
 }

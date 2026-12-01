@@ -31,9 +31,10 @@ page 51106 "Config. SGA"
                 {
                     ApplicationArea = All;
                 }
-                field("Fecha Inicio SGA"; Rec."Fecha Inicio SGA")
+                field("Ult. Mov. Carga Inicial"; Rec."Ult. Mov. Carga Inicial")
                 {
                     ApplicationArea = All;
+                    Editable = false;
                 }
             }
             group(UbicacionesFlujo)
@@ -160,6 +161,32 @@ page 51106 "Config. SGA"
                 Image = Import;
                 RunObject = report "Carga Inicial Contenido SGA";
             }
+            action(CerrarCargaInicial)
+            {
+                Caption = 'Cerrar carga inicial';
+                ToolTip = 'Da la carga inicial por terminada, se haya hecho con el proceso o a mano. Las recepciones, los ensamblados y las tareas de producción registrados hasta ahora no vuelven a salir para ubicar; lo que siga sin ubicar queda en Pendiente de ubicar.';
+                ApplicationArea = All;
+                Image = Close;
+
+                trigger OnAction()
+                begin
+                    Rec.CerrarCargaInicial();
+                end;
+            }
+            action(PaqueteConfiguracion)
+            {
+                Caption = 'Crear paquete de configuración SGA';
+                ToolTip = 'Crea o rehace el paquete de configuración SGA con las zonas, las ubicaciones (sin su estado ni reservas) y esta configuración (sin el corte de la carga inicial), y lo abre. Desde él se exporta, y en la otra base se importa y se aplica con las pantallas estándar de paquetes.';
+                ApplicationArea = All;
+                Image = Export;
+
+                trigger OnAction()
+                var
+                    cPaquete: Codeunit "Paquete Configuracion SGA";
+                begin
+                    cPaquete.CrearPaquete();
+                end;
+            }
         }
         area(Navigation)
         {
@@ -193,6 +220,9 @@ page 51106 "Config. SGA"
                 {
                 }
                 actionref(CargaInicial_Promoted; CargaInicial)
+                {
+                }
+                actionref(CerrarCargaInicial_Promoted; CerrarCargaInicial)
                 {
                 }
             }

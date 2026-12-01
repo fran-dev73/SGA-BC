@@ -1,7 +1,9 @@
 namespace AntonioNadal.SGA;
 
 using Microsoft.Foundation.NoSeries;
+using Microsoft.Inventory.Ledger;
 using Microsoft.Inventory.Location;
+using System.Utilities;
 
 /// <summary>
 /// Table Config. SGA (ID 51104).
@@ -135,11 +137,12 @@ table 51104 "Config. SGA"
             TableRelation = "No. Series";
             ToolTip = 'Serie numérica de las órdenes de picking y de reposición.';
         }
-        field(70; "Fecha Inicio SGA"; Date)
+        field(71; "Ult. Mov. Carga Inicial"; Integer)
         {
-            Caption = 'Fecha inicio SGA';
-            DataClassification = ToBeClassified;
-            ToolTip = 'Primer día en que las entradas se ubican desde su documento. Las recepciones, los ensamblados y las tareas de producción anteriores no salen para ubicar: lo que trajeron ya es stock de BC y lo coloca la carga inicial, que se lanza antes de registrar ninguna entrada de este día. En blanco, se miran todos.';
+            Caption = 'Último mov. carga inicial';
+            DataClassification = SystemMetadata;
+            ToolTip = 'Último movimiento de producto de Business Central al cerrar la carga inicial (acción Cerrar carga inicial). Las recepciones, los ensamblados y las tareas de producción registrados hasta él ya formaban parte del stock que se intentó ubicar: no salen para ubicar, y lo que no se pudo ubicar está en Pendiente de ubicar. 0, sin cerrar: mientras dura la carga no sale ninguna entrada registrada y todo se ubica desde Pendiente de ubicar.';
+            MinValue = 0;
         }
         field(80; "Dias Analisis ABC"; Integer)
         {
@@ -188,6 +191,30 @@ table 51104 "Config. SGA"
             Init();
             Insert(true);
         end;
+    end;
+
+    /// <summary>
+    /// Da la carga inicial por terminada, se haya hecho como se haya hecho (proceso de carga,
+    /// Ubicar producto, alta desde la PDA...): guarda como corte el último movimiento de producto
+    /// de BC. Lo registrado hasta él ya era stock que se ha intentado ubicar, y Cod. "Gestion
+    /// Entradas SGA" no lo vuelve a pedir; lo que no se ubicó queda en Pendiente de ubicar. Pide
+    /// confirmación; se puede repetir y el corte avanza.
+    /// </summary>
+    procedure CerrarCargaInicial()
+    var
+        rItemLedgEntry: Record "Item Ledger Entry";
+        cConfirmMgt: Codeunit "Confirm Management";
+        CerrarQst: Label 'Se da la carga inicial por terminada: las recepciones, los ensamblados y las tareas de producción registrados hasta ahora no volverán a salir para ubicar, y lo que siga sin ubicar quedará solo en Pendiente de ubicar. ¿Desea continuar?';
+        CerradaMsg: Label 'Carga inicial cerrada en el movimiento %1.', Comment = '%1 = nº de movimiento de producto';
+    begin
+        if not cConfirmMgt.GetResponseOrDefault(CerrarQst, false) then
+            exit;
+        ObtenerConfig();
+        rItemLedgEntry.SetLoadFields("Entry No.");
+        if rItemLedgEntry.FindLast() then;
+        "Ult. Mov. Carga Inicial" := rItemLedgEntry."Entry No.";
+        Modify();
+        Message(CerradaMsg, "Ult. Mov. Carga Inicial");
     end;
 
     /// <summary>

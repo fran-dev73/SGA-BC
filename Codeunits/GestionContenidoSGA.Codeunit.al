@@ -794,7 +794,8 @@ codeunit 51100 "Gestion Contenido SGA"
     /// <summary>
     /// La regla de la ubicación (Ubicacion SGA.MotivoRechazoEntrada, la misma que la propuesta)
     /// con el contenido real, convertida en error. Sin sitio, solo se deja pasar confirmándolo
-    /// si la ubicación o la configuración solo avisan.
+    /// si la ubicación o la configuración solo avisan. Fuera de las zonas del producto
+    /// (Cod. "Gestion Ubicaciones SGA".AvisoZonaProducto) se avisa y se deja pasar confirmándolo.
     /// </summary>
     local procedure TestUbicacionAdmite(var rUbicacionSGA: Record "Ubicacion SGA"; prm_Producto: Code[20]; prm_Lote: Code[50]; prm_CantidadBase: Decimal)
     var
@@ -809,8 +810,6 @@ codeunit 51100 "Gestion Contenido SGA"
     begin
         entrada := EntradaEnPales(prm_Producto, prm_CantidadBase);
         case rUbicacionSGA.MotivoRechazoEntrada(prm_Producto, prm_Lote, entrada, ParaReserva, true, zonasBloqueadas, cUM, rContenido) of
-            0:
-                exit;
             1:
                 Error(UbicacionBloqueadaErr, rUbicacionSGA."Cod. Bin", rUbicacionSGA."Motivo Bloqueo");
             9:
@@ -821,9 +820,27 @@ codeunit 51100 "Gestion Contenido SGA"
                 Error(MezclaProductoErr, rUbicacionSGA."Cod. Bin", rContenido."No. Producto");
             6:
                 Error(MezclaLoteErr, rUbicacionSGA."Cod. Bin", rContenido."No. Lote");
+            4:
+                RechazarPorCapacidad(rUbicacionSGA, entrada);
         end;
-        // Sin sitio (4).
-        RechazarPorCapacidad(rUbicacionSGA, entrada);
+        AvisarFueraDeZona(rUbicacionSGA, prm_Producto);
+    end;
+
+    /// <summary>
+    /// Ubicación fuera de las zonas del producto (AvisoZonaProducto): se pide confirmación y, si
+    /// no se da, error sin mensaje. Sin interfaz se deja pasar y queda el registro del movimiento.
+    /// </summary>
+    local procedure AvisarFueraDeZona(var rUbicacionSGA: Record "Ubicacion SGA"; prm_Producto: Code[20])
+    var
+        cConfirmMgt: Codeunit "Confirm Management";
+        aviso: Text;
+        FueraDeZonaQst: Label '%1 ¿Desea dejarlo ahí igualmente?', Comment = '%1 = por qué no es su zona';
+    begin
+        aviso := cUbicaciones.AvisoZonaProducto(rUbicacionSGA, prm_Producto);
+        if (aviso = '') or not GuiAllowed() then
+            exit;
+        if not cConfirmMgt.GetResponseOrDefault(StrSubstNo(FueraDeZonaQst, aviso), false) then
+            Error('');
     end;
 
     /// <summary>

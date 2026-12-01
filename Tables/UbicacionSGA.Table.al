@@ -353,18 +353,10 @@ table 51101 "Ubicacion SGA"
     end;
 
     trigger OnDelete()
-    begin
-        TestSePuedeEliminar();
-    end;
-
-    /// <summary>
-    /// Error si la ubicación tiene contenido: solo se elimina vacía. Lo usan OnDelete y
-    /// EliminarConConfirmacion de Cod. "Gestion Ubicaciones SGA", que lo mira antes de preguntar.
-    /// </summary>
-    procedure TestSePuedeEliminar()
     var
         UbicacionConContenidoErr: Label 'No se puede eliminar la ubicación %1 porque todavía tiene contenido. Vacíela o traslade su contenido antes.', Comment = '%1 = ubicación';
     begin
+        // Solo se elimina vacía.
         if not EstaVacia() then
             Error(UbicacionConContenidoErr, "Cod. Bin");
     end;

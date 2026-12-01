@@ -11,9 +11,10 @@ Para quien configura SGA: vosotros o el partner. Se hace una vez y se toca solo 
 5. [Tipo y capacidad](#5-tipo-y-capacidad)
 6. [Etiquetas de ubicación](#6-etiquetas-de-ubicación)
 7. [Carga inicial](#7-carga-inicial)
-8. [Empezar de cero](#8-empezar-de-cero)
+8. [Empezar de cero](#8-empezar-de-cero) (y llevar la configuración a otra base)
 9. [Tareas programadas](#9-tareas-programadas)
-10. [Lista de comprobación](#10-lista-de-comprobación)
+10. [Consulta desde fuera (API y MCP)](#10-consulta-desde-fuera-api-y-mcp)
+11. [Lista de comprobación](#11-lista-de-comprobación)
 
 ---
 
@@ -57,7 +58,7 @@ Menú **Almacén SGA - Configuración** > **Configuración SGA**.
 
 ### Estrategias de ubicación
 
-Primero se busca en las ubicaciones de almacenamiento y, si ninguna sirve, en las de picking; las ubicaciones sin tipo no se proponen nunca. Dentro de cada tipo, la estrategia decide el orden. En todas, los huecos se recorren por **secuencia de picking**, de menor a mayor, que es la ruta física del almacén.
+Primero se busca en las ubicaciones de almacenamiento y, si ninguna sirve, en las de picking; las ubicaciones sin tipo no se proponen nunca. Con zonas reservadas (apartado 3), solo se busca en las que tocan al producto. Dentro de cada tipo, la estrategia decide el orden. En todas, los huecos se recorren por **secuencia de picking**, de menor a mayor, que es la ruta física del almacén.
 
 | Estrategia | Orden de búsqueda |
 |---|---|
@@ -89,6 +90,25 @@ Qué estrategia usa cada pantalla:
 **Zonas SGA** agrupa ubicaciones (por ejemplo RESERVA o CÁMARA). La zona no tiene tipo: en una misma zona puede haber ubicaciones de almacenamiento y de picking. El tipo se pone en cada ubicación.
 
 **Playas.** Cada playa donde se dejan los pedidos preparados es una zona con la casilla **Playa** marcada, sin ubicaciones (por ejemplo PLAYA1, PLAYA2). Después, en *Configuración SGA*, elige la *Playa por defecto*.
+
+**Zonas reservadas a unos productos.** Para dedicar un pasillo (o parte) a un tipo de producto, crea una zona y rellena:
+
+- **Reservada a clase de artículo**: la *Clase de artículo* de la ficha del producto (por ejemplo *Prod. externo*).
+- **Reservada a descripción con**: **solo para productos externos.** Un texto que tiene que estar en la descripción del producto, sin distinguir mayúsculas: `(NAC)` con precinto, `(SP)` sin precinto. Admite varios textos separados por `|`, y el producto entra si su descripción contiene cualquiera de ellos: `(SP)|(EXP)` reserva la zona a los externos con `(SP)` o con `(EXP)`. Solo se puede poner si *Reservada a clase de artículo* es *Prod. externo*; si no, da error.
+
+> **`(NAC)` y `(SP)` solo cuentan en los productos externos.** A los productos propios (y a las demás clases) no se les mira nunca la descripción: aunque lleven `(NAC)` o `(SP)`, no van a esas zonas.
+
+El producto tiene que cumplir las dos condiciones que tenga la zona. Después da la zona a los huecos del pasillo con *Generar ubicaciones* o *Cambiar en bloque* (con los huecos vacíos). Los huecos de la zona pueden ser de almacenamiento, de picking o de los dos tipos.
+
+Ejemplo: zona **EXT-NAC** = *Prod. externo* + `(NAC)` (con precinto) y zona **EXT-SP** = *Prod. externo* + `(SP)|(EXP)` (sin precinto o de exportación).
+
+Con eso:
+
+- un producto que cumple una zona reservada solo se propone en ella (y en las demás que cumpla). Si se llena, no se propone nada y el mensaje dice que no queda sitio en sus zonas, para que el responsable decida (ampliar la zona, liberar huecos…);
+- los demás productos nunca se proponen en una zona reservada, aunque tenga huecos vacíos;
+- si alguien deja a mano un producto fuera de sus zonas, o uno de otros en una zona reservada, SGA avisa y pide confirmación; no lo impide.
+
+Las zonas reservadas se leen al empezar cada pantalla o proceso: un cambio en ellas se nota al volver a abrirla. Un pasillo puede tener huecos de varias zonas; para ver cuáles son de cada una, en el *Mapa 3D* elige la zona en **Zona** y se resaltan sus huecos.
 
 ## 4. Crear las ubicaciones
 
@@ -124,17 +144,41 @@ Ubica en los huecos el stock que ya tiene BC. Menú **Configuración** > **Carga
 
 1. Antes:
    - los productos tienen *Cód. palé por defecto* y *Unidad medida venta*, y las ubicaciones tienen tipo y capacidad;
-   - en *Configuración SGA* > *General* está puesta la **Fecha inicio SGA** (sin ella no se lanza). Las recepciones y ensamblados desde esa fecha se ubican desde *Ubicar recepciones* y *Ubicar ensamblados*, no los coge la carga.
-2. *Ubicación de destino* = **Huecos libres**: cada palé completo a un hueco vacío y el resto junto en otro hueco con sitio. Se llena primero picking y luego almacenamiento. Para que picking no se llene de palés de unos pocos productos, *Máx. ubicaciones de picking por producto* (por defecto 1) limita cuántas ocupa cada uno. Sus ubicaciones reservadas (producto fijo) se llenan igualmente. La **materia prima** (*Clase de artículo* = *Mat. prima*) no se parte en palés: cada lote entero va a un solo sitio, primero junto al mismo producto, si no al primer hueco vacío y si no al primer hueco con sitio, en almacenamiento y luego en picking. No necesita palé en su ficha.
-3. Lánzala primero con **Solo simular**: hace la carga completa, la enseña y la deshace.
-4. Al terminar dice cuántas unidades se han ubicado y cuántas se han quedado sin sitio, y sale **Resultado de la carga inicial**. La vista *No cargado* dice qué se ha quedado fuera y por qué.
-5. Se puede relanzar sin riesgo: carga, lote a lote, solo lo que falta (stock de BC menos lo ya ubicado y menos lo pendiente en albaranes y ensamblados), lo mismo que enseña **Pendiente de ubicar**.
+   - la carga ubica **todo el stock de BC que no está en ninguna ubicación**: un albarán de compra o un ensamblado registrado ya es stock de BC y lo coge la carga. Mientras la carga no se cierra, *Ubicar recepciones* y *Ubicar ensamblados* no enseñan nada; sirven para lo que llega después del cierre.
+2. *Ubicación de destino* = **Huecos libres**: cada palé completo a un hueco vacío y el resto junto en otro hueco con sitio. Se llena primero picking y luego almacenamiento. Para que picking no se llene de palés de unos pocos productos, *Máx. ubicaciones de picking por producto* (por defecto 1) limita cuántas ocupa cada uno. Sus ubicaciones reservadas (producto fijo) se llenan igualmente. Los **fondos de pasillo** son lo último: solo se usan cuando no queda sitio en ninguna otra ubicación, y entonces se llenan con varios palés hasta su capacidad. La **materia prima** (*Clase de artículo* = *Mat. prima*) no se parte en palés: cada lote entero va a un solo sitio, primero junto al mismo producto, si no al primer hueco vacío y si no al primer hueco con sitio, en almacenamiento y luego en picking. No necesita palé en su ficha.
+3. Lánzala primero con **Solo simular**: hace la carga completa, enseña lo que no se podría cargar y la deshace.
+4. Al terminar dice cuántas unidades se han ubicado y cuántas se han quedado sin sitio. Si alguna se ha quedado fuera, sale **Resultado de la carga inicial** solo con esas líneas y el motivo de cada una; lo ubicado no se lista. El motivo dice, por separado para almacenamiento y para picking, cuántas ubicaciones hay y por qué no sirven (llenas, bloqueadas, el producto ya tiene su máximo de picking, no vacías…), y acaba con **Para ubicarlo:** y lo que se puede hacer: liberar o crear ubicaciones de ese tipo, subir *Máx. ubicaciones de picking por producto*, desbloquear… Cuando haya sitio, lo que se quedó fuera se ubica repitiendo la carga o a mano con **Ubicar producto**, que cuenta lo mismo que la carga.
+5. Se puede relanzar sin riesgo: carga, lote a lote, solo lo que falta (stock de BC menos lo ya ubicado), lo mismo que cuenta **Ubicar producto**.
 
 Con el almacén lleno, que no se puede vaciar para que la carga lo ubique, el stock se da de alta donde ya está, palé a palé desde la PDA, con **Alta de stock SGA** (manual de usuario, apartado 4). No limita la cantidad a lo pendiente de ubicar: lo que no cuadre con BC sale en la **Conciliación**.
+
+**Cerrar la carga inicial.** La carga se puede hacer con este proceso, a mano (*Ubicar producto*, *Alta de stock* desde la PDA) o mezclando los dos. Cuando se da por terminada, en *Configuración SGA* se pulsa **Cerrar carga inicial**. Pide confirmación y guarda en **Último mov. carga inicial** el último movimiento de producto de BC en ese momento.
+
+- Las recepciones, los ensamblados y las tareas de producción registrados hasta ese movimiento ya formaban parte del stock que se intentó ubicar. No vuelven a salir en *Ubicar recepciones*, *Ubicar ensamblados* ni *Imprimir y ubicar*.
+- Lo que no se pudo ubicar queda solo en **Pendiente de ubicar**.
+- Lo que se registre después sale en su pantalla como siempre.
+- Mientras no se cierra, no sale ninguna entrada registrada: todo se ubica desde *Pendiente de ubicar*. Un palé de *Imprimir y ubicar* cuyo ensamblado aún no está registrado se ubica siempre, porque todavía no es stock de BC.
+- Se puede volver a cerrar más tarde, y el corte avanza.
+
+Los productos bloqueados no se cargan: deben tener existencias a cero. Si se desbloquean con stock, salen en *Pendiente de ubicar* como cualquier otro.
 
 ## 8. Empezar de cero
 
 **Inicializar contenido** (solo responsables) deja el almacén sin nada ubicado: borra el contenido, los movimientos de ubicación y las órdenes de picking sin terminar. Las ubicaciones y el stock de BC no cambian. Con **Eliminar también las ubicaciones** borra además los huecos del almacén entero. No se puede deshacer.
+
+**Llevar la configuración a otra base** (de un sandbox de pruebas a la definitiva). Se hace con un paquete de configuración estándar de BC:
+
+1. **En el origen**, en *Configuración SGA* pulsa **Crear paquete de configuración SGA**. Crea o rehace el paquete *SGA* y lo abre. Lleva, en este orden:
+   - las **zonas**;
+   - las **ubicaciones**, solo su configuración: zona, tipo, secuencia, capacidad, bloqueo, mezclas, fondo y producto fijo;
+   - la **configuración SGA**.
+
+   No lleva el estado ni las reservas de las ubicaciones, ni el *Último mov. carga inicial*, ni ningún contenido o movimiento. Los valores se copian tal cual, sin validar.
+2. En el paquete, **Exportar paquete**. Se descarga un fichero `.rapidstart`.
+3. **En la base definitiva**, ve a *Paquetes de configuración* > **Importar paquete** con ese fichero. Después, en el paquete, **Aplicar paquete** y revisa que no haya errores.
+4. Pulsa **Recalcular ubicaciones**, haz la carga inicial (apartado 7) y **Cerrar carga inicial**.
+
+Antes de importar, en la base definitiva tienen que existir con los mismos códigos los almacenes, la serie de *Nos. orden SGA* y los productos que figuren como *Producto fijo*. Los datos de las fichas de producto (*Cód. palé por defecto*, *Clase de artículo*…) no van en este paquete. Los campos SGA de *Configuración de usuarios* (*Responsable picking SGA*, *Carretillero SGA*) tampoco: se marcan en destino.
 
 ## 9. Tareas programadas
 
@@ -147,7 +191,25 @@ Algunas tareas se pueden dejar en la cola de proyectos de BC para que corran sol
 
 La segunda ronda de picking no se programa: se lanza a mano desde **Órdenes de picking SGA**.
 
-## 10. Lista de comprobación
+## 10. Consulta desde fuera (API y MCP)
+
+SGA publica tres API de solo lectura, en el grupo `ht/sga/v1.0`:
+
+| API | Qué da |
+|---|---|
+| `zonasSGA` | Zonas con su reserva y su número de ubicaciones |
+| `ubicacionesSGA` | Cada ubicación: zona, tipo, secuencia, capacidad, bloqueo, fondo, producto fijo, estado, ocupación y cantidad |
+| `contenidoUbicacionesSGA` | Qué hay en cada ubicación: producto, lote, SSCC, cantidades y caducidad |
+
+No dejan cambiar nada. Para consultarlas con un asistente de IA por el servidor MCP de Business Central:
+
+1. En **Configuraciones de servidor de Model Context Protocol (MCP)** (página 8350), crea una configuración con **API Tools** activado y añade estas tres páginas.
+2. Registra una aplicación en Microsoft Entra con el permiso delegado *Financials.ReadWrite.All* de Dynamics 365 Business Central y la URI de redirección del cliente. Un administrador del tenant tiene que dar el consentimiento.
+3. En el cliente, la dirección es `https://mcp.businesscentral.dynamics.com`, con el tenant, el entorno, la empresa y el nombre de la configuración. Los copia **Avanzado** > **Connection String** de esa configuración.
+
+Quien consulta ve solo lo que le dejan sus permisos de BC: necesita **PermissionSet-SGA**.
+
+## 11. Lista de comprobación
 
 Antes de dar el almacén por operativo:
 
@@ -158,6 +220,6 @@ Antes de dar el almacén por operativo:
 - [ ] Ubicaciones generadas con su tipo y capacidad (apartados 4 y 5).
 - [ ] Carga inicial simulada, revisada y lanzada (apartado 7).
 - [ ] Etiquetas impresas y pegadas por pasillos (apartado 6).
-- [ ] *Fecha inicio SGA* puesta antes de la carga inicial (apartado 7).
+- [ ] **Cerrar carga inicial** pulsado al dar la carga por terminada, se haya hecho con el proceso o a mano (apartado 7).
 - [ ] Un pedido de prueba de principio a fin, con la PDA y con el navegador.
 - [ ] Tareas programadas dadas de alta (apartado 9).

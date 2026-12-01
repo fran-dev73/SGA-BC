@@ -103,6 +103,9 @@ page 51112 "Rol Center Almacen SGA"
                     Caption = 'Ubicar ensamblados';
                     ToolTip = 'Ubica en huecos lo que ha salido de los ensamblados de un día.';
                     ApplicationArea = All;
+                    // Oculta por ahora: los palés de los ensamblados se ubican al imprimir su
+                    // etiqueta (Imprimir y ubicar palés).
+                    Visible = false;
                     Image = Warehouse;
                     RunObject = page "Ubicar Entradas SGA";
                     RunPageView = where(Origen = const(Produccion));

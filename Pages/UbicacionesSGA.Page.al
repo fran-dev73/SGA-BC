@@ -17,9 +17,8 @@ page 51100 "Ubicaciones SGA"
     CardPageId = "Ficha Ubicacion SGA";
     // Como en las listas estándar: se edita en la ficha. Desde Configuración se abre normal
     // (Nuevo, Eliminar y ficha editable); desde Consultas, con AbrirSoloConsulta (solo ver).
+    // Eliminar es el estándar: solo vacía (OnDelete de la tabla).
     Editable = false;
-    // Eliminar es la acción propia: comprueba que esté vacía antes de pedir confirmación.
-    DeleteAllowed = false;
 
     layout
     {
@@ -312,24 +311,6 @@ page 51100 "Ubicaciones SGA"
                 Image = Balance;
                 RunObject = report "Conciliacion SGA vs Stock";
             }
-            action(Eliminar)
-            {
-                Caption = 'Eliminar';
-                ToolTip = 'Elimina las ubicaciones seleccionadas. Solo se pueden eliminar vacías.';
-                ApplicationArea = All;
-                Image = Delete;
-                Visible = not SoloConsulta;
-
-                trigger OnAction()
-                var
-                    rSeleccion: Record "Ubicacion SGA";
-                    cUbicaciones: Codeunit "Gestion Ubicaciones SGA";
-                begin
-                    CurrPage.SetSelectionFilter(rSeleccion);
-                    if cUbicaciones.EliminarConConfirmacion(rSeleccion) then
-                        CurrPage.Update(false);
-                end;
-            }
         }
         area(Promoted)
         {
@@ -349,9 +330,6 @@ page 51100 "Ubicaciones SGA"
                 {
                 }
                 actionref(Conciliar_Promoted; Conciliar)
-                {
-                }
-                actionref(Eliminar_Promoted; Eliminar)
                 {
                 }
             }
@@ -433,6 +411,16 @@ page 51100 "Ubicaciones SGA"
     trigger OnAfterGetCurrRecord()
     begin
         CurrPage.MovimientosFactBox.Page.MostrarUbicacion(Rec."Cod. Almacen", Rec."Cod. Bin");
+    end;
+
+    trigger OnDeleteRecord(): Boolean
+    var
+        SoloConsultaErr: Label 'Desde Consultas las ubicaciones solo se consultan. Para eliminarlas, abra Ubicaciones SGA desde Configuración.';
+    begin
+        // Una lista no editable sigue dejando borrar: en solo consulta se impide aquí.
+        if SoloConsulta then
+            Error(SoloConsultaErr);
+        exit(true);
     end;
 
     /// <summary>

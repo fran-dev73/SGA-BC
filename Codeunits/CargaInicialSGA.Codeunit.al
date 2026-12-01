@@ -95,13 +95,14 @@ codeunit 51106 "Carga Inicial SGA"
     /// <summary>
     /// Tras Run (prm_RunOk es lo que ha devuelto): relanza el error si es uno real y no el fin
     /// de la simulación, avisa de las unidades cargadas y sin sitio y abre el resultado, una
-    /// línea por palé o resto con su ubicación o su motivo.
+    /// línea por palé o resto: en la carga inicial, solo lo no cargado con su motivo; en
+    /// "Ubicar seleccionadas", también lo ubicado con su ubicación.
     /// </summary>
     procedure MostrarResultado(prm_RunOk: Boolean)
     var
         pResultado: Page "Resultado Carga Inicial SGA";
         textoError: Text;
-        TerminadoMsg: Label 'Terminado.\Unidades ubicadas: %1.\Unidades sin sitio: %2 (el motivo de cada una está en el detalle).', Comment = '%1 = ubicadas, %2 = sin sitio';
+        TerminadoMsg: Label 'Terminado.\Unidades ubicadas: %1.\Unidades sin sitio: %2 (en el detalle, el motivo y qué hacer para ubicarlas).\Cuando haya sitio, se ubican con Ubicar producto o repitiendo la carga, que solo coge lo que falta.', Comment = '%1 = ubicadas, %2 = sin sitio';
         SimuladoMsg: Label 'Simulación (no se ha guardado nada).\Unidades que se ubicarían: %1.\Unidades sin sitio: %2 (el motivo de cada una está en el detalle).', Comment = '%1 = ubicadas, %2 = sin sitio';
     begin
         // El fin de la simulación llega como error para que la base de datos deshaga lo escrito.
@@ -126,11 +127,9 @@ codeunit 51106 "Carga Inicial SGA"
     local procedure Procesar()
     var
         rProducto: Record Item;
-        rConfig: Record "Config. SGA";
         cVentana: Codeunit "Ventana Progreso SGA";
         AlmacenObligatorioErr: Label 'Debe indicar el almacén que se va a cargar.';
         UbicacionDestinoObligatoriaErr: Label 'Debe indicar la ubicación de destino.';
-        FechaInicioObligatoriaErr: Label 'Ponga la "Fecha inicio SGA" en la configuración antes de la carga inicial: las recepciones y ensamblados desde esa fecha se ubican desde sus pantallas y no los coge la carga.';
         ProductoBloqueadoLbl: Label 'Producto bloqueado.';
         TituloLbl: Label 'Carga inicial de contenido…';
         ProductoLbl: Label 'Producto %1', Comment = '%1 = nº de producto';
@@ -140,22 +139,21 @@ codeunit 51106 "Carga Inicial SGA"
         if (Destino = Destino::"Ubicacion Indicada") and (UbicacionIndicada = '') then
             Error(UbicacionDestinoObligatoriaErr);
 
-        // Se carga, lote a lote, lo mismo que "Pendiente de ubicar" tiene "A ubicar": el stock de
-        // BC menos lo ya ubicado y menos lo que espera en recepciones o ensamblados, solo de los
-        // productos que SGA ubica. Así la carga se puede repetir sin duplicar y no coge lo que
-        // tiene su propio documento.
-        if not SoloPendientes then begin
-            rConfig.ObtenerConfig();
-            if rConfig."Fecha Inicio SGA" = 0D then
-                Error(FechaInicioObligatoriaErr);
-            cStock.CargarPendienteUbicar(Almacen, VistaProductos, 0D, TempPendientes);
-        end;
+        // Se carga, lote a lote, todo el stock de BC menos lo ya ubicado, solo de los productos que
+        // SGA ubica: así la carga se puede repetir sin duplicar. Lo recibido o ensamblado ya es
+        // stock de BC y también se carga. Ubicar recepciones y Ubicar ensamblados no enseñan nada
+        // hasta que el usuario da la carga por terminada (Config. SGA.CerrarCargaInicial), y
+        // después solo lo registrado tras el cierre.
+        if not SoloPendientes then
+            cStock.CargarPendienteUbicar(Almacen, VistaProductos, false, TempPendientes);
 
         TempResultado.Reset();
         TempResultado.DeleteAll();
         // Instancia nueva: los cursores de huecos vacíos (ProponerHuecoPaleRuta) empiezan de cero.
         Clear(cUbicaciones);
         cUbicaciones.FijarPickingPrimero(not SoloPendientes, MaxPickingProducto);
+        // En la carga inicial, los fondos de pasillo son lo último que se usa.
+        cUbicaciones.FijarFondosAlFinal(not SoloPendientes);
         MotivoSinHuecoPale := '';
         ProductoMotivoSinHueco := '';
 
@@ -194,24 +192,18 @@ codeunit 51106 "Carga Inicial SGA"
     local procedure CargarEnDestinoFijo(var prm_Producto: Record Item; var prm_Stock: Record "Buffer Conciliacion SGA")
     var
         destinoLinea: Code[20];
-        motivo: Text;
-        MotivoUbicacionFijaLbl: Label 'Ubicación fija del producto.';
-        MotivoUbicacionIndicadaLbl: Label 'Ubicación indicada.';
         MotivoSinUbicacionLbl: Label 'Sin ubicación fija ni ubicación indicada.';
     begin
-        if Destino = Destino::"Ubicacion Fija del Producto" then begin
+        if Destino = Destino::"Ubicacion Fija del Producto" then
             destinoLinea := cUbicaciones.UbicacionFijaProducto(Almacen, prm_Producto."No.");
-            motivo := MotivoUbicacionFijaLbl;
-        end;
-        if destinoLinea = '' then begin
+        if destinoLinea = '' then
             destinoLinea := UbicacionIndicada;
-            motivo := MotivoUbicacionIndicadaLbl;
-        end;
 
+        // Solo en la carga inicial, que no enseña lo ubicado: sin motivo.
         if destinoLinea = '' then
             AnotarNoCargado(prm_Producto, prm_Stock, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", MotivoSinUbicacionLbl)
         else
-            Cargar(prm_Producto, prm_Stock, destinoLinea, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", motivo);
+            Cargar(prm_Producto, prm_Stock, destinoLinea, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", '');
     end;
 
     /// <summary>
@@ -221,13 +213,14 @@ codeunit 51106 "Carga Inicial SGA"
     local procedure UbicarLoteEntero(var prm_Producto: Record Item; var prm_Stock: Record "Buffer Conciliacion SGA")
     var
         hueco: Code[20];
-        motivo: Text;
+        SinSitioLbl: Label 'No hay ninguna ubicación de almacenamiento ni de picking que lo admita.';
     begin
-        hueco := cUbicaciones.ProponerSitioLote(Almacen, prm_Producto."No.", prm_Stock."No. Lote", motivo);
+        // Solo en la carga inicial, que no enseña lo ubicado: sin motivo.
+        hueco := cUbicaciones.ProponerSitioLote(Almacen, prm_Producto."No.", prm_Stock."No. Lote");
         if hueco = '' then
-            AnotarNoCargado(prm_Producto, prm_Stock, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", motivo)
+            AnotarNoCargado(prm_Producto, prm_Stock, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", SinSitioLbl)
         else
-            Cargar(prm_Producto, prm_Stock, hueco, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", motivo);
+            Cargar(prm_Producto, prm_Stock, hueco, prm_Stock."Unidad Medida Base", prm_Stock."A Ubicar", prm_Stock."A Ubicar", '');
     end;
 
     /// <summary>
@@ -261,7 +254,7 @@ codeunit 51106 "Carga Inicial SGA"
         i := 0;
         if TempTrozo.FindSet() then
             repeat
-                hueco := cUbicaciones.ProponerHuecoPaleRuta(Almacen, prm_Producto."No.", motivo);
+                hueco := cUbicaciones.ProponerHuecoPaleRuta(Almacen, prm_Producto."No.", prm_Stock."No. Lote", motivo);
                 if hueco = '' then begin
                     // Sin hueco para este palé no lo habrá para los siguientes: se anotan juntos.
                     // El motivo recorre todos los huecos y depende del producto (su palé, su
@@ -311,7 +304,10 @@ codeunit 51106 "Carga Inicial SGA"
             cContenido.RegistrarAjuste("Tipo Mov. Ubicacion SGA"::"Carga Inicial", Almacen, prm_Bin, prm_Producto."No.",
                                        prm_Stock."No. Lote", '', prm_UM, prm_Cantidad, DescripcionCargaInicialLbl);
 
-        Anotar(prm_Producto, prm_Stock, prm_Bin, prm_UM, prm_Cantidad, prm_CantidadBase, true, prm_Motivo);
+        // En la carga inicial el resultado son solo los errores (AnotarNoCargado): lo ubicado
+        // se cuenta y no se lista.
+        if SoloPendientes then
+            Anotar(prm_Producto, prm_Stock, prm_Bin, prm_UM, prm_Cantidad, prm_CantidadBase, true, prm_Motivo);
         UnidadesCargadas += prm_CantidadBase;
     end;
 

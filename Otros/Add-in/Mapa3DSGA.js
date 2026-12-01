@@ -33,6 +33,7 @@ var SGA3D = (function () {
     var busqueda = '';      // texto buscado, en mayúsculas; vacío = no se busca
     var busquedaExacta = false; // la búsqueda llegó de AL (Preparar): un producto exacto
     var grupoIIEE = '';     // Grupo IIEE elegido: resalta las ubicaciones con productos de ese grupo
+    var zonaResaltada = ''; // zona elegida: resalta sus ubicaciones (u.z), por ejemplo una zona reservada a externos
     var gruposIIEE = [];    // todos los Grupos IIEE de los productos (FijarGruposIIEE de AL)
 
     // Vista 3D
@@ -220,6 +221,9 @@ var SGA3D = (function () {
             '  <span class="sga3d-sel">Grupo IIEE:' +
             '    <select class="sga3d-combo" id="sga3d-grupo"><option value="">Todos</option></select>' +
             '  </span>' +
+            '  <span class="sga3d-sel">Zona:' +
+            '    <select class="sga3d-combo" id="sga3d-zona"><option value="">Todas</option></select>' +
+            '  </span>' +
             '  <span class="sga3d-grupo">' +
             '    <button type="button" class="sga3d-btn sga3d-solo3d" data-accion="girar">Girar 45°</button>' +
             '    <button type="button" class="sga3d-btn" data-accion="acercar">+</button>' +
@@ -280,6 +284,12 @@ var SGA3D = (function () {
 
         cont.querySelector('#sga3d-grupo').addEventListener('change', function (e) {
             grupoIIEE = e.target.value;
+            mostrarInfo(hover);
+            pintar();
+        });
+
+        cont.querySelector('#sga3d-zona').addEventListener('change', function (e) {
+            zonaResaltada = e.target.value;
             mostrarInfo(hover);
             pintar();
         });
@@ -416,11 +426,11 @@ var SGA3D = (function () {
             pintar();
         });
 
-        // La rueda acerca hacia donde apunta el ratón, no hacia el centro. En las vistas planas,
-        // Mayús + rueda o el desplazamiento lateral del touchpad mueven a izquierda y derecha.
+        // La rueda acerca hacia donde apunta el ratón, no hacia el centro. Mayús + rueda o el
+        // desplazamiento lateral del touchpad mueven a izquierda y derecha.
         canvas.addEventListener('wheel', function (e) {
             e.preventDefault();
-            if (vista !== '3d' && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) {
+            if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
                 var paso = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
                 desplazar('x', paso);
                 return;
@@ -591,6 +601,26 @@ var SGA3D = (function () {
         sel.value = grupoIIEE;
     }
 
+    // Las zonas de las ubicaciones que hay en los datos, para resaltar una. Si la elegida ya no
+    // está (otro almacén u otro filtro), se suelta.
+    function sincronizarZonas() {
+        var sel = document.getElementById('sga3d-zona');
+        if (!sel) { return; }
+        var vistas = {}, zonas = [], i;
+        for (i = 0; i < ubicaciones.length; i++) {
+            var z = ubicaciones[i].z;
+            if (z && !vistas[z]) { vistas[z] = true; zonas.push(z); }
+        }
+        zonas.sort();
+        if (zonaResaltada && !vistas[zonaResaltada]) { zonaResaltada = ''; }
+        var html = '<option value="">Todas</option>';
+        for (i = 0; i < zonas.length; i++) {
+            html += '<option value="' + esc(zonas[i]) + '">' + esc(zonas[i]) + '</option>';
+        }
+        sel.innerHTML = html;
+        sel.value = zonaResaltada;
+    }
+
     function listarPasillos() {
         var vistos = {};
         pasillos = [];
@@ -759,13 +789,34 @@ var SGA3D = (function () {
 
     // ---------------------------------------------------------------- búsqueda
 
-    // Hay algo que resaltar: un texto buscado o un Grupo IIEE elegido.
-    function filtrando() { return busqueda !== '' || grupoIIEE !== ''; }
+    // Hay algo que resaltar: un texto buscado, un Grupo IIEE o una zona elegidos.
+    function filtrando() { return busqueda !== '' || grupoIIEE !== '' || zonaResaltada !== ''; }
 
-    // Si la ubicación tiene algún producto del Grupo IIEE elegido (gi) y, además, lo buscado.
+    // Si la ubicación es de la zona elegida (z), tiene algún producto del Grupo IIEE elegido
+    // (gi) y, además, lo buscado. Lo que no se ha elegido no filtra.
     function coincide(u) {
+        if (zonaResaltada && u.z !== zonaResaltada) { return false; }
         if (grupoIIEE && !(u.gi && u.gi.indexOf(grupoIIEE) >= 0)) { return false; }
         return coincideBusqueda(u);
+    }
+
+    // Con Buscar, Grupo IIEE o Zona puestos, los pasillos que tienen alguna ubicación que
+    // coincide; un pasillo sin ninguna queda apagado entero y su cartel no se pinta. Sin
+    // filtros, null: todos llevan cartel.
+    function pasillosConCoincidencia() {
+        if (!filtrando()) { return null; }
+        var con = {};
+        for (var i = 0; i < ubicaciones.length; i++) {
+            if (coincide(ubicaciones[i])) { con[ubicaciones[i].e] = true; }
+        }
+        return con;
+    }
+
+    // Un fondo de pasillo (u.f) va con su pasillo: si con los filtros el pasillo queda apagado
+    // entero (sin coincidencias, ver pasillosConCoincidencia), su fondo no se pinta ni se
+    // puede señalar. Apagado se seguiría viendo por su rosa fuerte.
+    function fondoOculto(u, conCoincidencia) {
+        return !!(u.f && conCoincidencia && !conCoincidencia[u.e]);
     }
 
     // Si la ubicación tiene el producto buscado (código o descripción) o su código contiene
@@ -897,7 +948,7 @@ var SGA3D = (function () {
         cubos.sort(function (a, b) { return a.z - b.z; });
 
         if (separarPasillos) {
-            proyectarRotulos(minC, sep, centroE, centroC);
+            proyectarRotulos(sep, centroE, centroC);
         }
     }
 
@@ -914,20 +965,55 @@ var SGA3D = (function () {
         return Math.max(SEPARACION, necesaria);
     }
 
-    // Un cartel por pasillo, delante de su primera estantería, para saber en qué pasillo se
-    // está mirando cuando el almacén se gira.
-    function proyectarRotulos(minC, sep, centroE, centroC) {
-        var vistas = {};
-        for (var i = 0; i < ubicaciones.length; i++) {
-            var u = ubicaciones[i];
+    // Un cartel por pasillo, para saber en qué pasillo se está mirando cuando el almacén se
+    // gira. Va en la cabeza de su propio pasillo, en línea con su fila de abajo y hacia fuera
+    // de su primera estantería (la suya, no la primera de la nave): así se lee de qué pasillo
+    // es. Aquí se guarda la primera columna en pantalla (x, y y su alto, hasta la altura más
+    // alta) y el paso de una estantería hacia fuera (dx, dy); pintarRotulos lo aparta lo justo
+    // para no pisar esa columna, que depende del ancho del texto.
+    function proyectarRotulos(sep, centroE, centroC) {
+        var cabeza = {};
+        var orden = [];
+        var i, u;
+        for (i = 0; i < ubicaciones.length; i++) {
+            u = ubicaciones[i];
             if (!visible(u)) { continue; }
-            if (vistas[u.e]) { continue; }
-            vistas[u.e] = true;
-
-            var g = girar(u.e * sep - centroE, (minC - 1.5) - centroC);
-            var p = aPantalla(g.e, g.c, 0);
-            rotulos.push({ texto: 'Pas. ' + conCeros(u.e, 3), x: p.x, y: p.y, z: g.c + g.e });
+            var k = cabeza[u.e];
+            if (!k) {
+                cabeza[u.e] = { c: u.c, n: u.n, nMax: u.n };
+                orden.push(u.e);
+                continue;
+            }
+            if (u.c < k.c) { k.c = u.c; }
+            if (u.n < k.n) { k.n = u.n; }
+            if (u.n > k.nMax) { k.nMax = u.n; }
         }
+        for (i = 0; i < orden.length; i++) {
+            var e = orden[i];
+            var cb = cabeza[e];
+            var g = girar(e * sep - centroE, cb.c - centroC);
+            var p = aPantalla(g.e, g.c, cb.n);
+            var g1 = girar(e * sep - centroE, (cb.c - 1) - centroC);
+            var p1 = aPantalla(g1.e, g1.c, cb.n);
+            rotulos.push({
+                e: e, texto: 'Pas. ' + conCeros(e, 3), x: p.x, y: p.y, z: g.c + g.e,
+                dx: p1.x - p.x, dy: p1.y - p.y, alto: (cb.nMax - cb.n) * GRUESO * escala
+            });
+        }
+    }
+
+    // Cuántos pasos (dx, dy) hay que apartar un cartel de medio ancho mw y medio alto mh para
+    // que no pise la columna de cubos de su pasillo (r): basta con salir de ella en horizontal
+    // o en vertical, lo que pida menos. Como mínimo uno, el sitio de una estantería.
+    function pasosCartel(r, mw, mh) {
+        var a = ANCHO * escala, b = ALTO * escala, g = GRUESO * escala, aire = 3;
+        var pasos = [];
+        if (Math.abs(r.dx) > 0.01) { pasos.push((mw + a + aire) / Math.abs(r.dx)); }
+        // Hacia arriba tiene que pasar toda la columna; hacia abajo, el grueso del cubo de abajo.
+        if (r.dy < -0.01) { pasos.push((mh + b + r.alto + aire) / -r.dy); }
+        if (r.dy > 0.01) { pasos.push((mh + b + g + aire) / r.dy); }
+        if (!pasos.length) { return 1; }
+        return Math.max(1, Math.min.apply(null, pasos));
     }
 
     // Número con ceros a la izquierda hasta "digitos" cifras, como en el código de ubicación.
@@ -988,8 +1074,10 @@ var SGA3D = (function () {
             }
         }
 
+        var conCoincidencia = pasillosConCoincidencia();
         for (var i = 0; i < cubos.length; i++) {
             var cu = cubos[i];
+            if (fondoOculto(cu.u, conCoincidencia)) { continue; }
             var col = colorDe(cu.u);
             var px = o.x + cu.x;
             var py = o.y + cu.y;
@@ -1102,6 +1190,7 @@ var SGA3D = (function () {
 
         pintarRotulos(o, w, h);
         pintarTraslado();
+        pintarBarras();
     }
 
     // Parte de una cara lateral del cubo, entre dos alturas medidas desde arriba (0 = borde
@@ -1124,13 +1213,16 @@ var SGA3D = (function () {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
+        var conCoincidencia = pasillosConCoincidencia();
         for (var i = 0; i < rotulos.length; i++) {
             var r = rotulos[i];
-            var px = o.x + r.x;
-            var py = o.y + r.y;
+            if (conCoincidencia && !conCoincidencia[r.e]) { continue; }
+            var m = ctx.measureText(r.texto).width;
+            var t = pasosCartel(r, m / 2 + 4, 9);
+            var px = o.x + r.x + r.dx * t;
+            var py = o.y + r.y + r.dy * t;
             if (px < 0 || px > w || py < 0 || py > h) { continue; }
 
-            var m = ctx.measureText(r.texto).width;
             ctx.fillStyle = 'rgba(255,255,255,0.82)';
             ctx.fillRect(px - m / 2 - 4, py - 9, m + 8, 18);
             ctx.fillStyle = '#1f2937';
@@ -1150,8 +1242,10 @@ var SGA3D = (function () {
         var b = ALTO * escala;
         var g = GRUESO * escala;
 
+        var conCoincidencia = pasillosConCoincidencia();
         for (var i = cubos.length - 1; i >= 0; i--) {
             var cu = cubos[i];
+            if (fondoOculto(cu.u, conCoincidencia)) { continue; }
             var px = o.x + cu.x;
             var py = o.y + cu.y;
             var dx = Math.abs(mx - px);
@@ -1239,7 +1333,7 @@ var SGA3D = (function () {
             columnas[u.c] = true;
         }
         for (i = 0; i < enPlanta.length; i++) {
-            rotulos2.push({ texto: 'Pas. ' + conCeros(Number(enPlanta[i]), 3), x: -10, y: i * pasoE + PLANTA_ALTO / 2, alinear: 'right' });
+            rotulos2.push({ e: enPlanta[i], texto: 'Pas. ' + conCeros(Number(enPlanta[i]), 3), x: -10, y: i * pasoE + PLANTA_ALTO / 2, alinear: 'right' });
         }
         for (var cc in columnas) {
             if (Object.prototype.hasOwnProperty.call(columnas, cc)) {
@@ -1281,31 +1375,45 @@ var SGA3D = (function () {
     }
 
     // ------------------------------------------------ barras de desplazamiento
-    // En las vistas planas, con zoom, lo dibujado puede no caber en el lienzo: sale una barra
+    // En todas las vistas, con zoom, lo dibujado puede no caber en el lienzo: sale una barra
     // abajo para moverse a izquierda y derecha y otra a la derecha para subir y bajar
     // (arrastrando el tirador, o con un clic en el carril para avanzar una pantalla). Mayús +
     // rueda o el desplazamiento lateral del touchpad mueven a los lados.
     var BARRA_ALTO = 12;
     var BARRA_MARGEN = 6;
+    // Aire alrededor de los cubos de la 3D, para que quepan los carteles de los pasillos.
+    var MARGEN_BARRAS_3D = 40;
 
-    // Lo dibujado en pantalla en un eje ('x' o 'y'), con el sitio de los rótulos de la izquierda
-    // y de arriba: dónde empieza y cuánto mide. Null si no hay nada o si cabe entero en el
-    // lienzo: entonces no hay barra en ese eje.
+    // Lo dibujado en pantalla en un eje ('x' o 'y'): dónde empieza y cuánto mide, en píxeles.
+    // En la 3D, cada cubo con su rombo de arriba y el cuerpo que cuelga (como en encuadrar) y
+    // un margen; en las planas, con el sitio de los rótulos de la izquierda y de arriba. Null si
+    // no hay nada o si cabe entero en el lienzo: entonces no hay barra en ese eje.
     function extension(eje) {
-        if (vista === '3d' || !rects.length) { return null; }
-        var min = 1e9, max = -1e9;
-        for (var i = 0; i < rects.length; i++) {
-            var desde = eje === 'x' ? rects[i].x : rects[i].y;
-            var largo = eje === 'x' ? rects[i].w : rects[i].h;
+        var lista = vista === '3d' ? cubos : rects;
+        if (!lista.length) { return null; }
+        var a = ANCHO * escala, b = ALTO * escala, g = GRUESO * escala;
+        var min = 1e9, max = -1e9, desde, largo;
+        for (var i = 0; i < lista.length; i++) {
+            var p = lista[i];
+            if (vista === '3d') {
+                desde = eje === 'x' ? p.x - a : p.y - b;
+                largo = eje === 'x' ? 2 * a : 2 * b + g;
+            } else {
+                desde = (eje === 'x' ? p.x : p.y) * escala2;
+                largo = (eje === 'x' ? p.w : p.h) * escala2;
+            }
             if (desde < min) { min = desde; }
             if (desde + largo > max) { max = desde + largo; }
         }
-        min -= eje === 'x' ? 80 : (vista === 'frente' ? 52 : 22);
-        var o = centroPlano();
-        var inicio = (eje === 'x' ? o.x : o.y) + min * escala2;
-        var largoTotal = (max - min) * escala2;
-        if (largoTotal <= (eje === 'x' ? anchoLienzo() : altoLienzo())) { return null; }
-        return { inicio: inicio, largo: largoTotal };
+        if (vista === '3d') {
+            min -= MARGEN_BARRAS_3D;
+            max += MARGEN_BARRAS_3D;
+        } else {
+            min -= (eje === 'x' ? 80 : (vista === 'frente' ? 52 : 22)) * escala2;
+        }
+        var o = vista === '3d' ? centroPantalla() : centroPlano();
+        if (max - min <= (eje === 'x' ? anchoLienzo() : altoLienzo())) { return null; }
+        return { inicio: (eje === 'x' ? o.x : o.y) + min, largo: max - min };
     }
 
     // Geometría de las dos barras: el carril (sin pisar el de la otra si están las dos) y el
@@ -1374,7 +1482,10 @@ var SGA3D = (function () {
         if (!ext) { return; }
         var visto = eje === 'x' ? anchoLienzo() : altoLienzo();
         var nuevoInicio = Math.max(visto - ext.largo, Math.min(0, ext.inicio - d));
-        if (eje === 'x') { pan2X += nuevoInicio - ext.inicio; } else { pan2Y += nuevoInicio - ext.inicio; }
+        var d2 = nuevoInicio - ext.inicio;
+        if (vista === '3d') {
+            if (eje === 'x') { panX += d2; } else { panY += d2; }
+        } else if (eje === 'x') { pan2X += d2; } else { pan2Y += d2; }
         mostrarFicha(null);
         pintar();
     }
@@ -1390,7 +1501,9 @@ var SGA3D = (function () {
         var b = canvas.getBoundingClientRect();
         var mx = evento.clientX - b.left;
         var my = evento.clientY - b.top;
+        var conCoincidencia = pasillosConCoincidencia();
         for (var i = 0; i < rects.length; i++) {
+            if (fondoOculto(rects[i].u, conCoincidencia)) { continue; }
             var p = enPantalla(rects[i]);
             if (mx >= p.x && mx <= p.x + p.w && my >= p.y && my <= p.y + p.h) { return rects[i]; }
         }
@@ -1404,8 +1517,10 @@ var SGA3D = (function () {
         if (!rects.length) { mensajeVacio(); return; }
 
         var enFrente = vista === 'frente';
+        var conCoincidencia = pasillosConCoincidencia();
         for (var i = 0; i < rects.length; i++) {
             var r = rects[i];
+            if (fondoOculto(r.u, conCoincidencia)) { continue; }
             var p = enPantalla(r);
             if (p.x + p.w < 0 || p.x > w || p.y + p.h < 0 || p.y > h) { continue; }
 
@@ -1507,8 +1622,12 @@ var SGA3D = (function () {
 
     function pintarRotulosPlano() {
         var o = centroPlano();
+        var conCoincidencia = pasillosConCoincidencia();
         for (var i = 0; i < rotulos2.length; i++) {
             var r = rotulos2[i];
+            // Solo los carteles de pasillo de la planta llevan e: los de altura, estantería
+            // y el título del frente se pintan siempre.
+            if (conCoincidencia && r.e !== undefined && !conCoincidencia[r.e]) { continue; }
             ctx.font = (r.grande ? 'bold ' + Math.round(Math.max(12, Math.min(16 * escala2, 18))) : Math.round(Math.max(9, Math.min(12 * escala2, 13)))) + 'px Segoe UI, sans-serif';
             ctx.textAlign = r.alinear;
             ctx.textBaseline = 'middle';
@@ -1721,9 +1840,10 @@ var SGA3D = (function () {
         if (!el) { return; }
         if (!cu) {
             var que = [];
-            if (grupoIIEE) { que.push('Grupo IIEE ' + grupoIIEE); }
-            if (busqueda) { que.push('«' + busqueda + '»'); }
-            el.textContent = que.length ? contarCoincidencias() + ' ubicaciones con ' + que.join(' y ') : '';
+            if (zonaResaltada) { que.push('de la zona ' + zonaResaltada); }
+            if (grupoIIEE) { que.push('con Grupo IIEE ' + grupoIIEE); }
+            if (busqueda) { que.push('con «' + busqueda + '»'); }
+            el.textContent = que.length ? contarCoincidencias() + ' ubicaciones ' + que.join(' y ') : '';
             return;
         }
         var t = cu.u.b;
@@ -1761,6 +1881,7 @@ var SGA3D = (function () {
             if (vista === 'frente' && pasillos.length && !pasilloActivo) { pasilloActivo = pasillos[0]; }
             sincronizarSelector();
             sincronizarGrupos();
+            sincronizarZonas();
             ajustarTamano();
             encuadrarVista();
             mostrarInfo(null);
@@ -1791,6 +1912,7 @@ var SGA3D = (function () {
             }
             sincronizarSelector();
             sincronizarGrupos();
+            sincronizarZonas();
             hover = null;
             proyectar();
             pintar();

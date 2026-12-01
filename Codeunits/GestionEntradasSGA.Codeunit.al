@@ -70,8 +70,11 @@ codeunit 51105 "Gestion Entradas SGA"
     end;
 
     /// <summary>
-    /// Las entradas anteriores a "Fecha Inicio SGA" no se cargan nunca, se pidan las fechas que
-    /// se pidan: lo que trajeron ya es stock de BC y lo coloca la carga inicial.
+    /// Las entradas registradas hasta el cierre de la carga inicial ("Ult. Mov. Carga Inicial",
+    /// en CargarRecepciones y EnsambladoAntesDeCarga) no se cargan nunca, se pidan las fechas que
+    /// se pidan: lo que trajeron ya es stock de BC y se intentó ubicar en la carga; lo que no
+    /// cupo está en Pendiente de ubicar. Sin cerrar la carga no se carga ninguna: mientras dura,
+    /// todo se ubica desde Pendiente de ubicar.
     /// </summary>
     local procedure Cargar(var prm_Buffer: Record "Linea Ubicacion SGA" temporary; prm_Origen: Enum "Origen Mov. SGA"; prm_FechaDesde: Date; prm_FechaHasta: Date; prm_Almacen: Code[10]; prm_SoloPendientes: Boolean; prm_Clase: Integer; prm_Producto: Code[20])
     var
@@ -79,8 +82,6 @@ codeunit 51105 "Gestion Entradas SGA"
     begin
         LeerConfig();
         FechaDesde := prm_FechaDesde;
-        if FechaDesde < Config."Fecha Inicio SGA" then
-            FechaDesde := Config."Fecha Inicio SGA";
         FechaHasta := prm_FechaHasta;
         ClaseFiltro := prm_Clase;
         ProductoFiltro := prm_Producto;
@@ -93,7 +94,8 @@ codeunit 51105 "Gestion Entradas SGA"
         // traiga la página.
         prm_Buffer.SetCurrentKey(Origen, "No. Documento", "No. Producto", "No. Lote", "Cod. Unidad Medida");
 
-        // Hasta una fecha anterior al inicio de SGA no hay nada que ubicar.
+        if Config."Ult. Mov. Carga Inicial" = 0 then
+            exit;
         if (FechaHasta <> 0D) and (FechaHasta < FechaDesde) then
             exit;
 
@@ -203,6 +205,7 @@ codeunit 51105 "Gestion Entradas SGA"
         almacenFila: Code[10];
         almacenDefecto: Code[10];
         cargadas: Integer;
+        desde: Date;
     begin
         // El ensamblado puede no llevar almacén; en ese caso manda el filtro de la pantalla y,
         // si tampoco lo hay, el almacén por defecto de la configuración.
@@ -211,11 +214,18 @@ codeunit 51105 "Gestion Entradas SGA"
         if almacenDefecto = '' then
             almacenDefecto := Config."Almacen por Defecto";
 
-        // Con las dos fechas en blanco no filtra.
+        // Para no repasar toda la historia, desde la fecha del cierre de la carga: lo de antes no
+        // sale (EnsambladoAntesDeCarga). Uno registrado después con fecha anterior queda en
+        // Pendiente de ubicar.
+        desde := FechaCierreCarga();
+        if desde < FechaDesde then
+            desde := FechaDesde;
+        if (FechaHasta <> 0D) and (FechaHasta < desde) then
+            exit;
         if FechaHasta = 0D then
-            rCabEns.SetFilter("Posting Date", '%1..', FechaDesde)
+            rCabEns.SetFilter("Posting Date", '%1..', desde)
         else
-            rCabEns.SetRange("Posting Date", FechaDesde, FechaHasta);
+            rCabEns.SetRange("Posting Date", desde, FechaHasta);
         // Un ensamblado deshecho no sacó nada: sin lotes de BC su cantidad sale de la cabecera,
         // que no se pone a cero al deshacerlo.
         rCabEns.SetRange(Reversed, false);
@@ -251,7 +261,9 @@ codeunit 51105 "Gestion Entradas SGA"
             if rItem."No." <> rCabEns."Item No." then
                 if not rItem.Get(rCabEns."Item No.") then
                     Clear(rItem);
-            if (rItem."No." <> '') and (rCabEns.Quantity > 0) and ProductoAdmitido(rItem) then begin
+            if (rItem."No." <> '') and (rCabEns.Quantity > 0) and ProductoAdmitido(rItem) and
+               not EnsambladoAntesDeCarga(rCabEns."No.")
+            then begin
                 almacenFila := rCabEns."Location Code";
                 if almacenFila = '' then
                     almacenFila := almacenDefecto;
@@ -288,6 +300,37 @@ codeunit 51105 "Gestion Entradas SGA"
                 end;
             end;
         until rCabEns.Next() = 0;
+    end;
+
+    /// <summary>
+    /// Si el ensamblado registrado prm_NoRegistrado sacó su producto antes del cierre de la carga
+    /// inicial (su salida no pasa de "Ult. Mov. Carga Inicial", Config. SGA.CerrarCargaInicial):
+    /// ese stock ya se intentó ubicar en la carga, y lo que no se pudo está en Pendiente de
+    /// ubicar. Sin cerrar, true: mientras dura la carga, todo es de ella.
+    /// </summary>
+    local procedure EnsambladoAntesDeCarga(prm_NoRegistrado: Code[20]): Boolean
+    var
+        rItemLedgEntry: Record "Item Ledger Entry";
+    begin
+        if Config."Ult. Mov. Carga Inicial" = 0 then
+            exit(true);
+        rItemLedgEntry.SetRange("Document No.", prm_NoRegistrado);
+        rItemLedgEntry.SetRange("Entry Type", rItemLedgEntry."Entry Type"::"Assembly Output");
+        rItemLedgEntry.SetFilter("Entry No.", '>%1', Config."Ult. Mov. Carga Inicial");
+        exit(rItemLedgEntry.IsEmpty());
+    end;
+
+    /// <summary>
+    /// Fecha de registro del último movimiento de producto al cerrar la carga inicial: antes de
+    /// ella no hay entradas que ubicar desde su documento.
+    /// </summary>
+    local procedure FechaCierreCarga(): Date
+    var
+        rItemLedgEntry: Record "Item Ledger Entry";
+    begin
+        rItemLedgEntry.SetLoadFields("Posting Date");
+        if rItemLedgEntry.Get(Config."Ult. Mov. Carga Inicial") then
+            exit(rItemLedgEntry."Posting Date");
     end;
 
     /// <summary>
@@ -391,14 +434,15 @@ codeunit 51105 "Gestion Entradas SGA"
     begin
         rItemLedgEntry.SetRange("Entry Type", rItemLedgEntry."Entry Type"::Purchase);
         rItemLedgEntry.SetRange("Document Type", rItemLedgEntry."Document Type"::"Purchase Receipt");
+        // Lo recibido hasta el cierre de la carga inicial ya se intentó ubicar en ella.
+        rItemLedgEntry.SetFilter("Entry No.", '>%1', Config."Ult. Mov. Carga Inicial");
         if FechaHasta = 0D then
             rItemLedgEntry.SetFilter("Posting Date", '%1..', FechaDesde)
         else
             rItemLedgEntry.SetRange("Posting Date", FechaDesde, FechaHasta);
         rItem.SetLoadFields(Type, "Producto Tianna", "Item Category Code", "Clase de articulo", "Base Unit of Measure");
-        // Sin fecha de inicio se mirarían todas las compras de la historia. Se acota a las
-        // recepciones que aún tienen stock (movimiento abierto): lo ya consumido o deshecho no
-        // tiene nada que colocar en un hueco.
+        // Sin fecha desde se acota a las recepciones que aún tienen stock (movimiento abierto):
+        // lo ya consumido o deshecho no tiene nada que colocar en un hueco.
         if FechaDesde = 0D then
             rItemLedgEntry.SetRange(Open, true);
         if prm_Almacen <> '' then
@@ -800,9 +844,11 @@ codeunit 51105 "Gestion Entradas SGA"
     ///
     /// Sin hueco libre, la ubicación queda en blanco y prm_Aviso dice por qué no lo hay.
     ///
-    /// Devuelve false, con el porqué en prm_Aviso, si no hay palé que ubicar (también si la tarea
-    /// es anterior a "Fecha Inicio SGA": lo que sacó ya es stock de BC y lo coloca la carga
-    /// inicial). Con true, en prm_Aviso puede venir un aviso que no impide ubicar.
+    /// Devuelve false, con el porqué en prm_Aviso, si no hay palé que ubicar (también si su
+    /// ensamblado está registrado y la carga inicial sin cerrar, o se registró antes del cierre:
+    /// lo que sacó ya es stock de BC y se ubica desde Pendiente de ubicar). Un ensamblado aún sin
+    /// registrar no es stock de BC y se ubica siempre. Con true, en prm_Aviso puede venir un aviso
+    /// que no impide ubicar.
     /// </summary>
     procedure PrepararPaleTarea(prm_Tarea: Record "Tareas Produccion"; var prm_Fila: Record "Linea Ubicacion SGA" temporary; var prm_Aviso: Text): Boolean
     var
@@ -822,7 +868,8 @@ codeunit 51105 "Gestion Entradas SGA"
         EnsambladoYaUbicadoLbl: Label 'Ya está ubicado todo lo del ensamblado %1.', Comment = '%1 = nº pedido de ensamblado';
         SinAlmacenLbl: Label 'No hay almacén: ni el ensamblado lo lleva ni hay uno por defecto en la configuración SGA.';
         SinUbicacionLibreLbl: Label 'No hay ninguna ubicación libre que admita este palé: %1', Comment = '%1 = motivo';
-        TareaAntesInicioLbl: Label 'La tarea %1 es del %2, anterior al inicio de SGA (%3): sus palés no se ubican desde aquí.', Comment = '%1 = nº tarea, %2 = fecha de la tarea, %3 = fecha de inicio de SGA';
+        TareaAntesCargaLbl: Label 'El ensamblado %2 de la tarea %1 se registró antes de cerrar la carga inicial: su stock se ubica con la carga y, si no cupo, está en Pendiente de ubicar.', Comment = '%1 = nº tarea, %2 = nº ensamblado registrado';
+        CargaSinCerrarLbl: Label 'El ensamblado %2 de la tarea %1 ya está registrado y la carga inicial no se ha cerrado: mientras dura la carga, su stock se ubica desde Pendiente de ubicar.', Comment = '%1 = nº tarea, %2 = nº ensamblado registrado';
         ProductoFueraSGALbl: Label 'SGA no ubica el producto %1 ("Producto Tianna" o de la categoría excluida): sus palés no van a hueco.', Comment = '%1 = producto';
     begin
         // El palé que había en pantalla se descarta: su hueco deja de estar reservado.
@@ -832,10 +879,6 @@ codeunit 51105 "Gestion Entradas SGA"
         prm_Aviso := '';
 
         LeerConfig();
-        if prm_Tarea.Fecha < Config."Fecha Inicio SGA" then begin
-            prm_Aviso := StrSubstNo(TareaAntesInicioLbl, prm_Tarea.Linea, prm_Tarea.Fecha, Config."Fecha Inicio SGA");
-            exit(false);
-        end;
         if not cStock.EsProductoSGA(prm_Tarea."Cod. Producto", cUM) then begin
             prm_Aviso := StrSubstNo(ProductoFueraSGALbl, prm_Tarea."Cod. Producto");
             exit(false);
@@ -859,6 +902,13 @@ codeunit 51105 "Gestion Entradas SGA"
             rCabEnsReg.SetLoadFields("No.", "Order No.", "Posting Date", "Location Code", "Item No.", Lote, "Quantity (Base)");
             if not rCabEnsReg.FindLast() then begin
                 prm_Aviso := StrSubstNo(TareaSinEnsambladoLbl, prm_Tarea.Linea);
+                exit(false);
+            end;
+            if EnsambladoAntesDeCarga(rCabEnsReg."No.") then begin
+                if Config."Ult. Mov. Carga Inicial" = 0 then
+                    prm_Aviso := StrSubstNo(CargaSinCerrarLbl, prm_Tarea.Linea, rCabEnsReg."No.")
+                else
+                    prm_Aviso := StrSubstNo(TareaAntesCargaLbl, prm_Tarea.Linea, rCabEnsReg."No.");
                 exit(false);
             end;
             prm_Fila."No. Documento" := rCabEnsReg."Order No.";

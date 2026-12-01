@@ -117,14 +117,15 @@ codeunit 51102 "Gestion Mapa SGA"
     /// Las dos clases son del cálculo ABC prm_NoCalculoABC (0 = el último del almacén).
     /// Las claves son cortas porque el JSON viaja entero al navegador y un almacén grande
     /// son más de mil ubicaciones. Con prm_Pasillo distinto de 0, solo las de ese pasillo.
-    /// En prm_Resumen, el de ResumenUbicaciones del almacén y la zona: sin pasillo se cuenta con
-    /// las mismas ubicaciones que se leen; con pasillo se pide aparte.
+    /// prm_FiltroZona (filtro de BC, en blanco todas) dice de qué zonas.
+    /// En prm_Resumen, el de ResumenUbicaciones del almacén y esas zonas: sin pasillo se cuenta
+    /// con las mismas ubicaciones que se leen; con pasillo se pide aparte.
     ///
     /// El % se redondea hacia abajo para que no diga 100 % de una ubicación que aún tiene
     /// hueco. No se puede medir sin capacidad declarada, ni si algún producto de dentro no tiene
     /// palé en su ficha: su contenido se contaría en unidades base como si cada una fuera un palé.
     /// </summary>
-    procedure DatosMapa3D(prm_Almacen: Code[10]; prm_Zona: Code[10]; prm_Pasillo: Integer; prm_NoCalculoABC: Integer; var prm_Resumen: Text): Text
+    procedure DatosMapa3D(prm_Almacen: Code[10]; prm_FiltroZona: Text; prm_Pasillo: Integer; prm_NoCalculoABC: Integer; var prm_Resumen: Text): Text
     var
         rUbicacionSGA: Record "Ubicacion SGA";
         lista: JsonArray;
@@ -150,17 +151,17 @@ codeunit 51102 "Gestion Mapa SGA"
             exit('[]');
 
         rUbicacionSGA.SetRange("Cod. Almacen", prm_Almacen);
-        if prm_Zona <> '' then
-            rUbicacionSGA.SetRange("Cod. Zona SGA", prm_Zona);
+        if prm_FiltroZona <> '' then
+            rUbicacionSGA.SetFilter("Cod. Zona SGA", prm_FiltroZona);
         // Un pasillo son los códigos que empiezan por él (101-*): lo filtra la base de datos.
         if prm_Pasillo <> 0 then
             filtroPasillo := cUbicaciones.ConCeros(prm_Pasillo, 3) + '-*';
         if filtroPasillo <> '' then
             rUbicacionSGA.SetFilter("Cod. Bin", filtroPasillo);
         rUbicacionSGA.SetLoadFields("Cod. Bin", Descripcion, "Cod. Zona SGA", Fondo, "Capacidad Uds.", "Estado SGA", "% Ocupacion", "Reservada Por", "Reservada Para");
-        // El resumen de un pasillo no sirve: es el del almacén (y zona), que se cuenta aparte.
+        // El resumen de un pasillo no sirve: es el del almacén (y zonas), que se cuenta aparte.
         if prm_Pasillo <> 0 then
-            prm_Resumen := cUbicaciones.ResumenUbicaciones(prm_Almacen, prm_Zona);
+            prm_Resumen := cUbicaciones.ResumenUbicaciones(prm_Almacen, prm_FiltroZona);
         if not rUbicacionSGA.FindSet() then begin
             if prm_Pasillo = 0 then
                 prm_Resumen := cUbicaciones.TextoResumen(0, 0, 0, 0);
@@ -170,7 +171,7 @@ codeunit 51102 "Gestion Mapa SGA"
         // La clase de cada producto y la de cada hueco por su posición, y el contenido de todas
         // las ubicaciones, se leen una vez para todo el mapa.
         LeerClasesABC(prm_Almacen, prm_NoCalculoABC);
-        LeerContenidos(prm_Almacen, prm_Zona, filtroPasillo, ClasesABC, contenidos, sinPale);
+        LeerContenidos(prm_Almacen, prm_FiltroZona, filtroPasillo, ClasesABC, contenidos, sinPale);
 
         repeat
             // Sin pasillo, el resumen sale de lo que se está leyendo (todas, se dibujen o no).
@@ -247,7 +248,7 @@ codeunit 51102 "Gestion Mapa SGA"
     /// bloque haría la ficha lenta. Se envían solo las primeras líneas para que un hueco mixto
     /// con muchas referencias no engorde el JSON; el lienzo dice cuántas faltan con "l".
     /// </summary>
-    local procedure LeerContenidos(prm_Almacen: Code[10]; prm_Zona: Code[10]; prm_FiltroPasillo: Text; var prm_ClasesABC: Dictionary of [Code[20], Integer]; var prm_Contenidos: Dictionary of [Code[20], JsonObject]; var prm_SinPale: Dictionary of [Code[20], Text])
+    local procedure LeerContenidos(prm_Almacen: Code[10]; prm_FiltroZona: Text; prm_FiltroPasillo: Text; var prm_ClasesABC: Dictionary of [Code[20], Integer]; var prm_Contenidos: Dictionary of [Code[20], JsonObject]; var prm_SinPale: Dictionary of [Code[20], Text])
     var
         rContenido: Record "Contenido Ubicacion SGA";
         grupo: JsonObject;
@@ -271,8 +272,8 @@ codeunit 51102 "Gestion Mapa SGA"
         caducidad := 0D;
         claseABC := 0;
         rContenido.SetRange("Cod. Almacen", prm_Almacen);
-        if prm_Zona <> '' then
-            rContenido.SetRange("Cod. Zona SGA", prm_Zona);
+        if prm_FiltroZona <> '' then
+            rContenido.SetFilter("Cod. Zona SGA", prm_FiltroZona);
         if prm_FiltroPasillo <> '' then
             rContenido.SetFilter("Cod. Bin", prm_FiltroPasillo);
         rContenido.SetLoadFields("Cod. Bin", "No. Producto", "No. Lote", "Cod. Unidad Medida", "Cantidad Base", "Fecha Caducidad", Bloqueado);

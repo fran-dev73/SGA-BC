@@ -25,7 +25,7 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 |---|---|
 | Puesta en marcha | Se generan las ubicaciones con tipo y capacidad, se imprimen sus etiquetas y se ubica el stock de BC con la carga inicial (simulando antes). |
 | Recepción de compra | Tras registrar el albarán, *Ubicar recepciones* propone un hueco por línea y el operario confirma. |
-| Producción | *Imprimir y ubicar palés* ubica cada palé al imprimir su etiqueta; *Ubicar ensamblados* recoge lo que falte. |
+| Producción | *Imprimir y ubicar palés* ubica cada palé al imprimir su etiqueta; lo que falte sale en *Pendiente de ubicar* (*Ubicar ensamblados* está oculta por ahora). |
 | Venta | Oficina envía el pedido a picking, el preparador recoge línea a línea y lo deja en la playa de la orden (una por defecto, cambiable antes de empezar), y la cantidad a enviar y los lotes pasan solos al pedido. |
 | PDA | En la app móvil de BC, con el rol *Preparador SGA (PDA)*: lee la ubicación de la etiqueta del hueco y la línea se confirma sola. |
 | Asignación del trabajo | Un responsable asigna órdenes y prioridades; los carretilleros reciben las reposiciones y los preparadores los pedidos. |
@@ -37,6 +37,7 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 - Lo que entra va **primero a almacenamiento**; a picking solo si no queda sitio.
 - La capacidad se mide en **palés**, con el palé por defecto de cada producto. Una cantidad se desglosa en palés completos, cada uno a su hueco, y un resto.
 - **Todo palé lleva su SSCC**: el de su etiqueta (proveedor o producción) o uno nuevo si no la trae. Las cajas sueltas siguen siendo de su palé aunque cambien de hueco.
+- Una **zona reservada** (por clase de artículo y, solo en productos externos, texto de la descripción: `(NAC)` con precinto, `(SP)` sin precinto) recibe solo sus productos, y esos productos solo van a ella; si se llena, se avisa. En los productos propios la descripción no cuenta nunca. Dejarlo a mano fuera de su zona pide confirmación.
 - Dentro de cada tipo, el orden lo da la **estrategia** de la configuración. Para producción, el **primer hueco vacío** siguiendo el recorrido; para compras, la casa del producto, si no junto a lo que ya hay y si no el primer hueco libre.
 - Al recoger se coge primero lo que antes caduca, y lo que no tiene caducidad al final (FEFO, configurable), palés enteros de almacenamiento si el pedido llega a un palé, y lo demás de picking.
 
@@ -52,7 +53,7 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 
 **Hecho** (desarrollado y documentado):
 
-- Ubicaciones, zonas, generación, etiquetas de ubicación y cambio en bloque.
+- Ubicaciones, zonas (también reservadas a unos productos), generación, etiquetas de ubicación y cambio en bloque.
 - Carga inicial con simulación, *Pendiente de ubicar* e inicialización.
 - Entradas: recepciones de compra, ensamblados y palés de la línea.
 - Picking de venta completo: envío, asignación, prioridades, preparación, lectura de ubicación y paso al pedido.
@@ -70,6 +71,7 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 - Recepciones deshechas del todo o en parte.
 - Etiquetas de ubicación en la impresora real (lectura del código de barras).
 - SSCC: lectura de la etiqueta del palé del proveedor al ubicar recepciones.
+- Zonas reservadas: externos `(NAC)` y `(SP)` en su pasillo al ubicar recepciones y en la carga inicial, el aviso con la zona llena y la confirmación al dejarlo a mano fuera.
 
 ## Pendiente
 

@@ -98,7 +98,7 @@ report 51102 "Carga Inicial Contenido SGA"
                     field(Simular; blnSimular)
                     {
                         Caption = 'Solo simular';
-                        ToolTip = 'Hace la carga completa, enseña el resultado hueco a hueco y lo deshace. Conviene ejecutarlo así la primera vez.';
+                        ToolTip = 'Hace la carga completa, enseña lo que no se podría cargar y por qué, y lo deshace. Conviene ejecutarlo así la primera vez.';
                         ApplicationArea = All;
                     }
                 }

@@ -52,22 +52,18 @@ page 51122 "Mapa 3D Almacen SGA"
                 field(FiltroZona; FiltroZona)
                 {
                     Caption = 'Zona';
-                    ToolTip = 'Zona que se quiere ver por separado. En blanco dibuja todas las del almacén. Los traslados arrastrando solo se hacen dentro de una misma zona.';
+                    ToolTip = 'Zonas que se dibujan: una, un filtro (EXT-NAC|EXT-SP, EXT*, <>PLAYA) o varias marcadas en la lista al pulsar la flecha. En blanco dibuja todas las del almacén. Los traslados arrastrando solo se hacen dentro de una misma zona.';
                     ApplicationArea = All;
 
                     trigger OnLookup(var Text: Text): Boolean
                     var
                         rZona: Record "Zona SGA";
                     begin
-                        exit(rZona.BuscarZona(FiltroAlmacen, Text));
+                        exit(rZona.BuscarZonas(FiltroAlmacen, Text));
                     end;
 
                     trigger OnValidate()
-                    var
-                        rZona: Record "Zona SGA";
                     begin
-                        if FiltroZona <> '' then
-                            rZona.Get(FiltroAlmacen, FiltroZona);
                         Refrescar(false);
                     end;
                 }
@@ -197,7 +193,7 @@ page 51122 "Mapa 3D Almacen SGA"
         // repintar tras un traslado no las vuelve a calcular.
         cMapa: Codeunit "Gestion Mapa SGA";
         FiltroAlmacen: Code[10];
-        FiltroZona: Code[10];
+        FiltroZona: Text;
         FiltroPasillo: Integer;
         Resumen: Text;
         ControlPreparado: Boolean;

@@ -1,5 +1,7 @@
 namespace AntonioNadal.SGA;
 
+using System.Text;
+
 /// <summary>
 /// Page Zonas SGA (ID 51105).
 /// Mantenimiento de las zonas del almacén y de sus prioridades.
@@ -42,6 +44,14 @@ page 51105 "Zonas SGA"
                 {
                     ApplicationArea = All;
                 }
+                field("Clase Articulo Reservada"; Rec."Clase Articulo Reservada")
+                {
+                    ApplicationArea = All;
+                }
+                field("Descripcion Reservada"; Rec."Descripcion Reservada")
+                {
+                    ApplicationArea = All;
+                }
                 field("No. Ubicaciones"; Rec."No. Ubicaciones")
                 {
                     ToolTip = 'Número de ubicaciones asignadas a la zona.';
@@ -79,4 +89,18 @@ page 51105 "Zonas SGA"
             }
         }
     }
+
+    /// <summary>
+    /// Las zonas marcadas, como filtro de BC (A|B, A..C), para un lookup de selección múltiple.
+    /// </summary>
+    procedure GetSelectionFilter(): Text
+    var
+        rZona: Record "Zona SGA";
+        cSeleccion: Codeunit SelectionFilterManagement;
+        RecRef: RecordRef;
+    begin
+        CurrPage.SetSelectionFilter(rZona);
+        RecRef.GetTable(rZona);
+        exit(cSeleccion.GetSelectionFilter(RecRef, rZona.FieldNo(Code)));
+    end;
 }

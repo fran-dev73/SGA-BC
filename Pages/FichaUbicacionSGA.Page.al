@@ -10,11 +10,8 @@ page 51101 "Ficha Ubicacion SGA"
     PageType = Card;
     SourceTable = "Ubicacion SGA";
     ApplicationArea = All;
-    // Alta y baja a mano desde la lista abierta en Configuración: al crear se crea también su
-    // ubicación de BC y al eliminar se elimina (OnInsert y OnDelete de la tabla). Abierta desde
-    // Consultas va en modo Ver. Eliminar es la acción propia: comprueba que esté vacía antes de
-    // pedir confirmación.
-    DeleteAllowed = false;
+    // Alta y baja a mano desde la lista abierta en Configuración, con Nuevo y Eliminar estándar:
+    // solo se elimina vacía (OnDelete de la tabla). Abierta desde Consultas va en modo Ver.
 
     layout
     {
@@ -232,25 +229,6 @@ page 51101 "Ficha Ubicacion SGA"
                         CurrPage.Update(false);
                 end;
             }
-            action(Eliminar)
-            {
-                Caption = 'Eliminar';
-                ToolTip = 'Elimina esta ubicación. Solo se puede eliminar vacía.';
-                ApplicationArea = All;
-                Image = Delete;
-                Enabled = Modificable;
-
-                trigger OnAction()
-                var
-                    rUbicacion: Record "Ubicacion SGA";
-                    cUbicaciones: Codeunit "Gestion Ubicaciones SGA";
-                begin
-                    rUbicacion := Rec;
-                    rUbicacion.SetRecFilter();
-                    if cUbicaciones.EliminarConConfirmacion(rUbicacion) then
-                        CurrPage.Close();
-                end;
-            }
         }
         area(Promoted)
         {
@@ -262,9 +240,6 @@ page 51101 "Ficha Ubicacion SGA"
                 {
                 }
                 actionref(VaciarUbicacion_Promoted; VaciarUbicacion)
-                {
-                }
-                actionref(Eliminar_Promoted; Eliminar)
                 {
                 }
             }
@@ -291,6 +266,16 @@ page 51101 "Ficha Ubicacion SGA"
         EsVacia := Rec."Lineas Contenido" = 0;
         Modificable := CurrPage.Editable();
         CurrPage.MovimientosFactBox.Page.MostrarUbicacion(Rec."Cod. Almacen", Rec."Cod. Bin");
+    end;
+
+    trigger OnDeleteRecord(): Boolean
+    var
+        SoloConsultaErr: Label 'Desde Consultas las ubicaciones solo se consultan. Para eliminarlas, abra Ubicaciones SGA desde Configuración.';
+    begin
+        // En modo ver (desde Consultas) se sigue pudiendo borrar: se impide aquí.
+        if not Modificable then
+            Error(SoloConsultaErr);
+        exit(true);
     end;
 
     trigger OnNewRecord(BelowxRec: Boolean)

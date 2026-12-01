@@ -15,6 +15,8 @@ Para quien trabaja con SGA cada día. Cada uno lee su apartado; el último dice 
 | **Picking** | De donde se preparan los pedidos. Se propone al ubicar si no queda sitio en almacenamiento |
 | *(en blanco)* | Muelles, ajustes… Nunca se propone |
 
+- Una **zona** puede estar reservada a unos productos (por ejemplo, un pasillo para los productos externos con `(NAC)` en la descripción). Esos productos solo se proponen en su zona y los demás nunca se proponen en ella. Al ubicarlos, *Por qué ahí* (o *Motivo*) empieza por la zona: *Zona EXT-NAC, reservada a este producto. …*. `(NAC)` y `(SP)` solo cuentan en los **productos externos**: un producto propio no va a esas zonas aunque lo lleve en la descripción. Si lo dejas a mano en otro sitio, SGA avisa y pide confirmación.
+
 - Todo movimiento queda en **Movimientos de ubicación**, que no se edita. Un error se corrige con otro movimiento. Solo *Inicializar contenido*, al empezar de cero, los borra.
 
 | Quién | Rol de BC | Apartado |
@@ -133,7 +135,7 @@ Una **reposición** lleva mercancía de almacenamiento a un hueco de picking. Se
 |---|---|
 | Albarán de compra registrado | **Ubicar recepciones** |
 | Palé que sale de la línea de producción | **Imprimir y ubicar palés** |
-| Palé de un ensamblado que ya trae etiqueta y no se ubicó en la línea | **Ubicar ensamblados** |
+| Palé de un ensamblado que no se ubicó en la línea | **Pendiente de ubicar** |
 | Cualquier otra cosa | **Ubicar producto** o **Pendiente de ubicar** |
 
 En todas es igual: **proponer**, dejar la mercancía y **confirmar**. Si la dejas en otro hueco, cámbialo antes de confirmar; se admite si la configuración permite desvíos.
@@ -142,7 +144,7 @@ En todas es igual: **proponer**, dejar la mercancía y **confirmar**. Si la deja
 - **SSCC.** Lee la etiqueta del palé en la columna *SSCC* (o teclea los 18 dígitos). Si el palé no trae etiqueta, déjala en blanco: al confirmar se le da un SSCC nuevo.
 - **Dónde propone.** Primero almacenamiento, luego picking. Solo huecos que admiten la mercancía: no bloqueados, con sitio y sin otro producto o lote si no aceptan mezcla. Junto a cada propuesta sale el porqué.
 - **Hueco reservado.** En recepciones, ensamblados e imprimir y ubicar, el hueco propuesto queda reservado para esa línea hasta que se confirma. Se suelta solo con **Otra ubicación**, al escribir otro hueco, al cambiar de tarea, al recargar o al cerrar. Si se queda colgado (por ejemplo, al cerrar el navegador): *Ubicaciones SGA* > vista *Reservadas* > **Liberar reserva**.
-- No sale nada anterior a la **Fecha inicio SGA**: eso ya lo colocó la carga inicial.
+- En *Ubicar recepciones*, *Ubicar ensamblados* e *Imprimir y ubicar* no sale nada registrado antes de cerrar la carga inicial (ni nada mientras no se cierra): eso es de la carga, y lo que no cupo está en *Pendiente de ubicar*. Tampoco sale lo que ya se ha ubicado desde otra pantalla.
 ### Ubicar recepciones
 
 1. Ajusta los filtros: fechas de registro, *Clase de artículo* (por defecto *Prod. externo*; *Todas* para no filtrar), *Producto*, *Almacén* y *Solo lo que falta por ubicar*.
@@ -152,7 +154,7 @@ En todas es igual: **proponer**, dejar la mercancía y **confirmar**. Si la deja
 
 ### Ubicar ensamblados
 
-Los palés de producción se ubican al imprimir su etiqueta (*Imprimir y ubicar palés*). Esta pantalla queda para el que se quedó sin ubicar en la línea: funciona igual que recepciones, con los ensamblados registrados, y se abre con el día de trabajo. Lee la etiqueta que ya lleva el palé; aquí no se imprimen etiquetas. En el buscador sale como *Ubicar entradas SGA*.
+Oculta por ahora: los palés de producción se ubican al imprimir su etiqueta (*Imprimir y ubicar palés*), y el que se quede sin ubicar sale en *Pendiente de ubicar*.
 
 ### Imprimir y ubicar palés
 
@@ -180,7 +182,7 @@ No deja pasar de la capacidad de la ubicación: lo avisa en rojo, o pide confirm
 
 ### Ubicar producto
 
-Para una cosa suelta. Indica producto, lote, unidad de medida y cantidad, o pulsa **Ubicar todo lo pendiente**. La flecha de *Producto* solo enseña los productos con algo pendiente de ubicar en el almacén elegido (lo que sale en *Cantidad a ubicar* de *Pendiente de ubicar*); en almacenes grandes tarda lo mismo que calcular *Pendiente de ubicar* sin filtros. **Proponer ubicación** llena **Dónde dejarlo**: una línea por palé y una por el resto. Lee en cada línea el *SSCC* de su palé y pulsa **Confirmar todo** o **Confirmar esta línea**. Si la configuración exige confirmar ubicación, antes lee en *Ubicación leída* la etiqueta del hueco donde la dejas.
+Para una cosa suelta. Indica producto, lote, unidad de medida y cantidad, o pulsa **Ubicar todo lo pendiente**. Aquí cuenta como pendiente todo el stock de BC que no está en ninguna ubicación, lo mismo que la carga inicial: también lo que la carga no pudo ubicar por falta de sitio y lo recibido o ensamblado (lo que se ubique aquí deja de salir en *Ubicar recepciones* y *Ubicar ensamblados*). Debajo se ve el cálculo: *3528 en el almacén, 2520 ya ubicado (en BOTELLA)*. La flecha de *Producto* solo enseña los productos con algo pendiente de ubicar en el almacén elegido; en almacenes grandes tarda lo mismo que calcular *Pendiente de ubicar* sin filtros. **Proponer ubicación** llena **Dónde dejarlo**: una línea por palé y una por el resto. Lee en cada línea el *SSCC* de su palé y pulsa **Confirmar todo** o **Confirmar esta línea**. Si la configuración exige confirmar ubicación, antes lee en *Ubicación leída* la etiqueta del hueco donde la dejas.
 
 ### Pendiente de ubicar
 
@@ -194,9 +196,9 @@ El stock de BC que no está en ninguna ubicación, lote a lote, en una sola list
 - **Devolución de consumo**: material que se había consumido en un ensamblado o una orden de producción y vuelve al almacén.
 - **Quitado en SGA**: se sacó de su hueco (vaciar, quitar, recuento a la baja); sin documento.
 
-Lo que espera en *Ubicar recepciones* o *Ubicar ensamblados* no sale aquí: se ubica desde esas pantallas. Si un lote tiene una parte allí y otra sin documento, aquí sale solo esa otra parte. Así cada cosa está en una sola pantalla. Las columnas del cuadre (*Stock BC*, *Ubicado*, *Sin ubicar*) están ocultas; se sacan con *Personalizar*.
+Sale todo el stock de BC que no está en ninguna ubicación, lo mismo que cuentan la carga inicial y *Ubicar producto*, también lo que espera en *Ubicar recepciones* o *Ubicar ensamblados*. Se ubique desde donde se ubique, deja de salir en todas: nunca se ubica dos veces. Las columnas del cuadre (*Stock BC*, *Ubicado*, *Sin ubicar*) están ocultas; se sacan con *Personalizar*.
 
-Los productos marcados como *Producto Tianna* y los de la categoría 820 no salen nunca. De un lote que SGA no ha movido nunca, solo cuenta lo que ha entrado desde la *Fecha inicio SGA*: lo anterior lo coloca la carga inicial. Si SGA ya ha movido el lote (por ejemplo, se ha quitado de un hueco), sale todo lo que le falta. Al abrir ya sale todo lo sin ubicar del almacén por defecto; mientras calcula, la barra avanza por los lotes con algo sin ubicar (los que cuadran no se revisan). Arriba puedes acotar por *Almacén*, *Productos* (uno, un filtro como `1000..1999`, o varios marcados al pulsar la flecha) y *Clase de artículo*: al cambiarlos se vuelve a calcular solo. **Actualizar** lo recalcula con lo que haya cambiado mientras tanto.
+Los productos marcados como *Producto Tianna* y los de la categoría 820 no salen nunca. Al abrir ya sale todo lo sin ubicar del almacén por defecto; mientras calcula, la barra avanza por los lotes con algo sin ubicar (los que cuadran no se revisan). Arriba puedes acotar por *Almacén*, *Productos* (uno, un filtro como `1000..1999`, o varios marcados al pulsar la flecha) y *Clase de artículo*: al cambiarlos se vuelve a calcular solo. **Actualizar** lo recalcula con lo que haya cambiado mientras tanto.
 
 - **Ubicar**: abre *Ubicar producto* con todo puesto.
 - **Ubicar seleccionadas**: busca hueco para varias líneas a la vez (cada palé a un hueco vacío y el resto junto). Se puede simular antes. Al terminar dice lo ubicado y, de lo que no cabe, por qué.
@@ -293,7 +295,7 @@ Hay tres bloqueos, y quitar uno no quita los otros:
 ### Mapas
 
 - **Mapa de almacén**: una rejilla por pasillo, una fila por altura y una columna por estantería, con los colores de estado y en azul (*RESERV*) las reservadas para una entrada. Pulsar una celda abre su contenido. Con *Grupo IIEE*, las ubicaciones con algún producto de ese grupo llevan ◆ delante, las demás se apagan en gris, y *Ubicaciones con el grupo* dice cuántas son.
-- **Mapa 3D de almacén**: vistas *3D*, *Planta* y *Frente*. **Colorear por** estado, posición ABC, rotación ABC o caducidad. Cada bloque se llena desde abajo en su color hasta lo ocupado y lo libre queda en blanco; la vacía va entera en gris. Un fondo de pasillo va en rosa fuerte lo ocupado y rosa claro lo libre, y en *Planta* ocupa el hueco entero. El pasillo elegido se mantiene al cambiar entre *3D*, *Planta* y *Frente*; *Todos* vuelve a enseñarlos todos. **Buscar** marca en naranja un producto o una ubicación. **Grupo IIEE** lista todos los grupos de Impuestos Especiales que llevan los productos en su ficha, también los que aún no están en ninguna ubicación: un grupo nuevo sale en cuanto un producto lo tiene, al abrir el mapa o al refrescarlo. Al elegir uno se marcan en naranja las ubicaciones con productos de ese grupo, el resto se apaga y arriba sale cuántas son. Se combina con *Buscar*; al pasar el ratón por una ubicación se ven sus grupos, y en la ficha que sale, el de cada producto. Con el ratón: pasar por encima enseña lo que hay, clic abre el contenido, doble clic aísla el pasillo, clic derecho vacía la ubicación y arrastrar una ubicación sobre otra de la misma zona traslada su contenido. La rueda acerca y aleja; en *Planta* y *Frente*, si con el zoom no cabe, salen barras abajo y a la derecha para moverse a los lados y arriba y abajo, y **Mayús + rueda** desplaza a los lados.
+- **Mapa 3D de almacén**: vistas *3D*, *Planta* y *Frente*. En la página, **Zona** dice qué zonas se dibujan: una, un filtro de BC (`EXT-NAC|EXT-SP`, `EXT*`, `<>PLAYA`) o varias marcadas en la lista al pulsar la flecha; en blanco, todo el almacén. El resumen de ocupación cuenta solo esas zonas. **Colorear por** estado, posición ABC, rotación ABC o caducidad. Cada bloque se llena desde abajo en su color hasta lo ocupado y lo libre queda en blanco; la vacía va entera en gris. Un fondo de pasillo va en rosa fuerte lo ocupado y rosa claro lo libre, y en *Planta* ocupa el hueco entero. En *3D*, el nombre de cada pasillo va en la cabeza de su fila, justo antes de su primera estantería; con *Buscar*, *Grupo IIEE* o *Zona* puestos, un pasillo sin ninguna ubicación que coincida no lleva nombre ni se dibujan sus fondos de pasillo (tampoco en *Planta*). El pasillo elegido se mantiene al cambiar entre *3D*, *Planta* y *Frente*; *Todos* vuelve a enseñarlos todos. **Buscar** marca en naranja un producto o una ubicación. **Grupo IIEE** lista todos los grupos de Impuestos Especiales que llevan los productos en su ficha, también los que aún no están en ninguna ubicación: un grupo nuevo sale en cuanto un producto lo tiene, al abrir el mapa o al refrescarlo. Al elegir uno se marcan en naranja las ubicaciones con productos de ese grupo, el resto se apaga y arriba sale cuántas son. Se combina con *Buscar*; al pasar el ratón por una ubicación se ven sus grupos, y en la ficha que sale, el de cada producto. **Zona** de la barra del mapa funciona igual con las zonas de las ubicaciones dibujadas: al elegir una (por ejemplo la reservada a externos `(NAC)`) se marcan en naranja sus ubicaciones, el resto se apaga sin dejar de verse y arriba sale cuántas son; así, en un pasillo con huecos de varias zonas, se ve cuáles son de cada una. Se combina con *Buscar* y *Grupo IIEE*. Con el ratón: pasar por encima enseña lo que hay, clic abre el contenido, doble clic aísla el pasillo, clic derecho vacía la ubicación y arrastrar una ubicación sobre otra de la misma zona traslada su contenido. La rueda acerca y aleja; en las tres vistas, si con el zoom no cabe, salen barras abajo y a la derecha para moverse a los lados y arriba y abajo, y **Mayús + rueda** desplaza a los lados.
 
 ### Movimientos de ubicación
 
@@ -326,10 +328,10 @@ Clasifica los productos por los palés que salen: **A** los que más, **C** los 
 |---|---|
 | *¿Dónde está el producto?* no lo encuentra | Quita *Lote* y *Almacén* y desmarca *Solo con cantidad disponible*. Si sigue sin salir, no está ubicado: búscalo en *Pendiente de ubicar*. |
 | No propone una ubicación que existe | Casi siempre no tiene tipo: vista *Sin tipo* y **Cambiar en bloque**. Si lo tiene, está bloqueada, es de otro producto fijo, está reservada, no tiene sitio, no admite mezcla o espera una reposición. O la estrategia solo usa huecos vacíos (la de ensamblados, por defecto) o la ubicación fija del producto. |
-| Una línea sale *No se puede ubicar* | Lee *Por qué ahí* (en *Ubicar producto*, *Motivo*). Sin tipo: ponlo. Sin espacio: libera o amplía capacidad. Sin palé: rellena el *Cód. palé por defecto* del producto. *Ya propuestas a otras líneas*: confirma las que tienen hueco y vuelve a proponer. Después, **Proponer** otra vez. |
-| Dice que la ubicación no la admite | El mensaje dice por qué: bloqueada, reservada para otra entrada o para otro producto, no admite mezcla, o no tiene sitio. Elige otra. Si pregunta si continuar por la capacidad, confirma solo si de verdad va ahí. |
+| Una línea sale *No se puede ubicar* | Lee *Por qué ahí* (en *Ubicar producto*, *Motivo*): dice cuántas ubicaciones de almacenamiento y de picking hay y por qué no sirven, y al final, en *Para ubicarlo*, qué hacer. Sin tipo: ponlo. Sin espacio: libera o amplía capacidad; si dice *zonas reservadas al producto*, es su zona la que está llena: avisa al responsable. Sin palé: rellena el *Cód. palé por defecto* del producto. *Ya propuestas a otras líneas*: confirma las que tienen hueco y vuelve a proponer. Después, **Proponer** otra vez. |
+| Dice que la ubicación no la admite | El mensaje dice por qué: bloqueada, reservada para otra entrada o para otro producto, no admite mezcla, o no tiene sitio. Elige otra. Si pregunta si continuar por la capacidad o porque no es la zona del producto, confirma solo si de verdad va ahí. |
 | *El SSCC … ya está en la ubicación …* | Has leído la etiqueta de otro palé o la misma dos veces. Lee la del palé que ubicas o déjala en blanco. |
-| Una compra no sale en *Ubicar recepciones* | Vacía fechas, producto y almacén, pon *Clase de artículo* = *Todas* y desmarca *Solo lo que falta por ubicar*. Si no entró por albarán de compra, o es anterior a la *Fecha inicio SGA*, ubícala desde *Pendiente de ubicar*. |
+| Una compra no sale en *Ubicar recepciones* | Vacía fechas, producto y almacén, pon *Clase de artículo* = *Todas* y desmarca *Solo lo que falta por ubicar*. Si no entró por albarán de compra, o se registró antes de cerrar la carga inicial, ubícala desde *Pendiente de ubicar*, que enseña todo el stock sin ubicar. |
 | Deshice una recepción que ya estaba ubicada | *Contenido de ubicaciones* > **Recontar** con la cantidad real. |
 | Un traslado no se hizo | Lee el mensaje: el destino no la admite, es el mismo hueco o pides más de lo disponible. Desde el mapa 3D no se traslada entre zonas: usa *Contenido de ubicaciones*. |
 
@@ -363,7 +365,7 @@ Clasifica los productos por los palés que salen: **A** los que más, **C** los 
 
 | Qué pasa | Qué hacer |
 |---|---|
-| Falta stock en las ubicaciones | Si espera en *Ubicar recepciones* o *Ubicar ensamblados*, ubícalo allí. Si entró por otra vía (diario, ajuste), desde *Pendiente de ubicar*. Regulariza solo lo que no se sepa dónde está. |
+| Falta stock en las ubicaciones | Si espera en *Ubicar recepciones*, ubícalo allí. Si no, desde *Pendiente de ubicar*. Regulariza solo lo que no se sepa dónde está. |
 | *Regularizar* no funciona | El mensaje dice por qué: sobra (se recuenta), está pendiente de ubicar en una entrada, falta la ubicación de ajustes en la configuración o es otro almacén distinto del de por defecto. |
 | Lo regularizado está en la ubicación de ajustes | *Contenido de ubicaciones*, filtra la de ajustes y **Trasladar** a su hueco. |
 | La conciliación tarda | Indica el almacén y filtra los productos. |

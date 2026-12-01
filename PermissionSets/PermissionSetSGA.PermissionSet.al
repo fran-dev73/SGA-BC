@@ -37,6 +37,7 @@ permissionset 51100 "PermissionSet-SGA"
         tabledata "Buffer Conciliacion SGA" = RIMD,
         table "Linea Ubicacion SGA" = X,
         codeunit "Carga Inicial SGA" = X,
+        codeunit "Paquete Configuracion SGA" = X,
         page "Resultado Carga Inicial SGA" = X,
         table "Orden Picking SGA" = X,
         tabledata "Orden Picking SGA" = RIMD,
@@ -111,6 +112,10 @@ permissionset 51100 "PermissionSet-SGA"
         page "Rol Center Preparador SGA" = X,
         page "Cue Preparador SGA" = X,
         page "Lineas Picking SGA" = X,
+        // Consulta en solo lectura desde fuera (servidor MCP de Business Central, informes).
+        page "API Zonas SGA" = X,
+        page "API Ubicaciones SGA" = X,
+        page "API Contenido Ubicaciones SGA" = X,
         codeunit "Codigos Barras SGA" = X,
         report "Generar Ubicaciones SGA" = X,
         report "Sincronizar Ubicaciones SGA" = X,
