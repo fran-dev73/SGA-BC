@@ -153,35 +153,35 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     end;
 
     /// <summary>
-    /// Borra todas las ubicaciones del almacén, para montarlo de nuevo con GenerarUbicaciones.
-    /// Se llama con el almacén ya vacío en SGA (Inicializar de Cod. "Gestion Contenido SGA"):
-    /// una ubicación con contenido no se deja borrar (OnDelete de la tabla) y entonces no se
-    /// borra ninguna. Quita también la ubicación de ajustes de la configuración si era de este
-    /// almacén. Devuelve cuántas ubicaciones ha borrado.
+    /// Borra las ubicaciones del filtro que están vacías; las que tienen contenido se quedan
+    /// (el OnDelete de la tabla no las deja borrar). La usan *Eliminar* de la lista
+    /// y *Inicializar contenido* (el almacén entero, ya vacío, para generarlo de nuevo). Si se
+    /// borra la ubicación de ajustes de la configuración, la quita. Devuelve cuántas ha borrado.
     /// </summary>
-    procedure EliminarUbicaciones(prm_Almacen: Code[10]) eliminadas: Integer
+    procedure EliminarUbicaciones(var prm_Ubicaciones: Record "Ubicacion SGA") eliminadas: Integer
     var
         rUbicacionSGA: Record "Ubicacion SGA";
         rConfig: Record "Config. SGA";
-        AlmacenObligatorioErr: Label 'Indique el almacén.';
     begin
-        if prm_Almacen = '' then
-            Error(AlmacenObligatorioErr);
+        if prm_Ubicaciones.FindSet() then
+            repeat
+                if prm_Ubicaciones.EstaVacia() then begin
+                    prm_Ubicaciones.Delete(true);
+                    eliminadas += 1;
+                end;
+            until prm_Ubicaciones.Next() = 0;
 
-        rUbicacionSGA.SetRange("Cod. Almacen", prm_Almacen);
-        eliminadas := rUbicacionSGA.Count();
-        rUbicacionSGA.DeleteAll(true);
-
-        if rConfig.Get() and (rConfig."Almacen por Defecto" = prm_Almacen) and (rConfig."Ubic. Ajustes" <> '') then begin
-            rConfig."Ubic. Ajustes" := '';
-            rConfig.Modify();
-        end;
+        if rConfig.Get() and (rConfig."Ubic. Ajustes" <> '') then
+            if not rUbicacionSGA.Get(rConfig."Almacen por Defecto", rConfig."Ubic. Ajustes") then begin
+                rConfig."Ubic. Ajustes" := '';
+                rConfig.Modify();
+            end;
     end;
 
 
     /// <summary>
     /// Genera ubicaciones en masa (Rep. "Generar Ubicaciones SGA") recorriendo los rangos de
-    /// pasillo, estantería y altura, con las alturas que da AlturasDelRango (00, 10, 20…).
+    /// pasillo, estantería y altura, todos de uno en uno (alturas de 00 a 03: 00, 01, 02 y 03).
     /// Comprueba los rangos y la zona, pide confirmación con cuántas se revisan y dice al final
     /// cuántas ha creado, cuántas ya existían y cuántas posiciones de un fondo de pasillo (que no
     /// tiene alturas) se han saltado. Es idempotente: lo que ya existe no se toca, así que se
@@ -193,7 +193,6 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         rUbicacionSGA: Record "Ubicacion SGA";
         rZona: Record "Zona SGA";
         cConfirmMgt: Codeunit "Confirm Management";
-        alturas: List of [Integer];
         pasillo: Integer;
         estanteria: Integer;
         altura: Integer;
@@ -202,14 +201,13 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         enFondo: Integer;
         codBin: Code[20];
         fondo: Code[20];
-        listaAlturas: Text;
         resultado: Text;
         AlmacenObligatorioErr: Label 'Indique el almacén.';
         RangoErr: Label 'El %1 desde (%2) no puede ser mayor que el hasta (%3).', Comment = '%1 = pasillo, estantería o altura, %2 = desde, %3 = hasta';
         PasilloLbl: Label 'pasillo';
         EstanteriaLbl: Label 'estantería';
         AlturaLbl: Label 'altura';
-        ConfirmarGenerarQst: Label 'Se van a revisar %1 ubicaciones del almacén %2 (alturas %3), y se crearán las que falten. ¿Desea continuar?', Comment = '%1 = nº de combinaciones, %2 = almacén, %3 = lista de alturas';
+        ConfirmarGenerarQst: Label 'Se van a revisar %1 ubicaciones del almacén %2 (alturas de %3 a %4), y se crearán las que falten. ¿Desea continuar?', Comment = '%1 = nº de combinaciones, %2 = almacén, %3 = altura desde, %4 = altura hasta';
         EnZonaQst: Label ' Las nuevas nacen en la zona %1; las que ya existen conservan la suya.', Comment = '%1 = zona';
         CreadasMsg: Label 'Proceso terminado. Se han creado %1 ubicaciones.', Comment = '%1 = nº creadas';
         YaExistianMsg: Label '%1 ya existían y no se han tocado.', Comment = '%1 = nº que ya existían';
@@ -230,14 +228,8 @@ codeunit 51101 "Gestion Ubicaciones SGA"
 
         // Las alturas se enseñan antes de generar: la página guarda los valores de la última vez
         // y un desde antiguo no se ve.
-        alturas := AlturasDelRango(prm_AlturaDesde, prm_AlturaHasta);
-        foreach altura in alturas do begin
-            if listaAlturas <> '' then
-                listaAlturas += ', ';
-            listaAlturas += ConCeros(altura, 2);
-        end;
-        combinaciones := (prm_PasilloHasta - prm_PasilloDesde + 1) * (prm_EstanteriaHasta - prm_EstanteriaDesde + 1) * alturas.Count();
-        resultado := StrSubstNo(ConfirmarGenerarQst, combinaciones, prm_Almacen, listaAlturas);
+        combinaciones := (prm_PasilloHasta - prm_PasilloDesde + 1) * (prm_EstanteriaHasta - prm_EstanteriaDesde + 1) * (prm_AlturaHasta - prm_AlturaDesde + 1);
+        resultado := StrSubstNo(ConfirmarGenerarQst, combinaciones, prm_Almacen, ConCeros(prm_AlturaDesde, 2), ConCeros(prm_AlturaHasta, 2));
         if prm_Zona <> '' then
             resultado += StrSubstNo(EnZonaQst, prm_Zona);
         if GuiAllowed() then
@@ -248,7 +240,7 @@ codeunit 51101 "Gestion Ubicaciones SGA"
             for estanteria := prm_EstanteriaDesde to prm_EstanteriaHasta do begin
                 // El fondo se busca una vez por posición, no por altura.
                 fondo := FondoDePosicion(prm_Almacen, pasillo, estanteria);
-                foreach altura in alturas do begin
+                for altura := prm_AlturaDesde to prm_AlturaHasta do begin
                     codBin := ComponerCodigoUbicacion(pasillo, estanteria, altura);
                     // La posición de un fondo de pasillo no tiene alturas: se salta.
                     if (fondo <> '') and (fondo <> codBin) then
@@ -300,21 +292,6 @@ codeunit 51101 "Gestion Ubicaciones SGA"
         if prm_Ubicacion."Secuencia Picking" = 0 then
             if TrocearCodigo(prm_Ubicacion."Cod. Bin", pasillo, estanteria, altura) then
                 prm_Ubicacion."Secuencia Picking" := SecuenciaDesde(pasillo, estanteria, altura);
-    end;
-
-    /// <summary>
-    /// Alturas que se numeran en cada estantería: de 10 en 10 desde prm_Desde sin pasar de
-    /// prm_Hasta (de 00 a 30: 00, 10, 20 y 30).
-    /// </summary>
-    local procedure AlturasDelRango(prm_Desde: Integer; prm_Hasta: Integer) alturas: List of [Integer]
-    var
-        altura: Integer;
-    begin
-        altura := prm_Desde;
-        while altura <= prm_Hasta do begin
-            alturas.Add(altura);
-            altura += 10;
-        end;
     end;
 
     /// <summary>
@@ -1163,32 +1140,9 @@ codeunit 51101 "Gestion Ubicaciones SGA"
     end;
 
     /// <summary>
-    /// Comprueba si una ubicación cae fuera por el filtro de exclusiones. Se resuelve con un
-    /// Record filtrado porque prm_Excluidas es un filtro de AL, no una lista que se pueda comparar.
-    ///
-    /// Los dos filtros sobre "Cod. Bin" van en grupos distintos a propósito: dentro del mismo
-    /// grupo el segundo SetFilter sustituiría al primero en lugar de sumarse.
-    /// </summary>
-    local procedure EstaExcluida(prm_Almacen: Code[10]; prm_Codigo: Code[20]; prm_Excluidas: Text): Boolean
-    var
-        rUbicacionSGA: Record "Ubicacion SGA";
-    begin
-        if prm_Excluidas = '' then
-            exit(false);
-
-        rUbicacionSGA.SetRange("Cod. Almacen", prm_Almacen);
-        rUbicacionSGA.SetRange("Cod. Bin", prm_Codigo);
-        rUbicacionSGA.FilterGroup(10);
-        rUbicacionSGA.SetFilter("Cod. Bin", prm_Excluidas);
-        rUbicacionSGA.FilterGroup(0);
-
-        exit(rUbicacionSGA.IsEmpty());
-    end;
-
-    /// <summary>
     /// Suma un hueco al filtro de exclusiones que recibe ProponerUbicacionCon, en el formato que
-    /// entiende SetFilter ('&lt;&gt;A&amp;&lt;&gt;B'). Un código en blanco no añade nada. Es la pareja de
-    /// EstaExcluida: quien ubica varias cosas a la vez lo usa para no dar el mismo hueco a dos.
+    /// entiende SetFilter ('&lt;&gt;A&amp;&lt;&gt;B'). Un código en blanco no añade nada. Quien
+    /// ubica varias cosas a la vez lo usa para no dar el mismo hueco a dos.
     /// </summary>
     procedure AnadirExclusion(prm_Filtro: Text; prm_Codigo: Code[20]): Text
     begin

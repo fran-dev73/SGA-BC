@@ -197,24 +197,28 @@ table 51104 "Config. SGA"
     /// Da la carga inicial por terminada, se haya hecho como se haya hecho (proceso de carga,
     /// Ubicar producto, alta desde la PDA...): guarda como corte el último movimiento de producto
     /// de BC. Lo registrado hasta él ya era stock que se ha intentado ubicar, y Cod. "Gestion
-    /// Entradas SGA" no lo vuelve a pedir; lo que no se ubicó queda en Pendiente de ubicar. Pide
-    /// confirmación; se puede repetir y el corte avanza.
+    /// Entradas SGA" no lo vuelve a pedir; lo que no se ubicó queda en Pendiente de ubicar. Es el
+    /// arranque de SGA: prepara la empresa (Cod. "Arranque SGA") y, si falta configuración, no
+    /// cierra. Pide confirmación; se puede repetir y el corte avanza.
     /// </summary>
     procedure CerrarCargaInicial()
     var
         rItemLedgEntry: Record "Item Ledger Entry";
+        cArranque: Codeunit "Arranque SGA";
         cConfirmMgt: Codeunit "Confirm Management";
-        CerrarQst: Label 'Se da la carga inicial por terminada: las recepciones, los ensamblados y las tareas de producción registrados hasta ahora no volverán a salir para ubicar, y lo que siga sin ubicar quedará solo en Pendiente de ubicar. ¿Desea continuar?';
-        CerradaMsg: Label 'Carga inicial cerrada en el movimiento %1.', Comment = '%1 = nº de movimiento de producto';
+        resumen: Text;
+        CerrarQst: Label 'Se da la carga inicial por terminada: las recepciones, los ensamblados y las tareas de producción registrados hasta ahora no volverán a salir para ubicar, y lo que siga sin ubicar quedará solo en Pendiente de ubicar. También se ponen en marcha las tareas de SGA de la cola de proyectos. ¿Desea continuar?';
+        CerradaMsg: Label 'Carga inicial cerrada en el movimiento %1.\%2', Comment = '%1 = nº de movimiento de producto, %2 = qué se ha hecho con las tareas de la cola';
     begin
         if not cConfirmMgt.GetResponseOrDefault(CerrarQst, false) then
             exit;
+        resumen := cArranque.PrepararSGA();
         ObtenerConfig();
         rItemLedgEntry.SetLoadFields("Entry No.");
         if rItemLedgEntry.FindLast() then;
         "Ult. Mov. Carga Inicial" := rItemLedgEntry."Entry No.";
         Modify();
-        Message(CerradaMsg, "Ult. Mov. Carga Inicial");
+        Message(CerradaMsg, "Ult. Mov. Carga Inicial", resumen);
     end;
 
     /// <summary>

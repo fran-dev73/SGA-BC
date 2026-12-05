@@ -39,10 +39,13 @@ controladdin "Mapa 3D SGA"
     procedure Actualizar(prm_DatosJson: Text);
 
     /// <summary>
-    /// Deja elegido el criterio de color ('estado', 'posicion', 'abc' o 'caducidad') y un texto buscado
-    /// (producto o ubicación), como si el operario los hubiera puesto en la barra.
+    /// Deja la barra como si el operario la hubiera puesto así: un JSON con la vista ('v'), el
+    /// criterio de color ('c': 'estado', 'posicion', 'abc' o 'caducidad'), el texto buscado ('b'),
+    /// si la búsqueda es de un producto exacto ('x'), el Grupo IIEE ('g'), la zona resaltada
+    /// ('z'), Pasillos ('s') y Nº ubicación ('e'). Lo que no venga vuelve a su valor inicial: un
+    /// texto vacío deja la barra como recién abierta. El pasillo no va aquí: lo lleva la página.
     /// </summary>
-    procedure Preparar(prm_Criterio: Text; prm_Busqueda: Text);
+    procedure Preparar(prm_BarraJson: Text);
 
     // Grupos IIEE del desplegable (array JSON de textos), aunque no estén en ninguna ubicación.
     procedure FijarGruposIIEE(prm_GruposJson: Text);
@@ -51,6 +54,12 @@ controladdin "Mapa 3D SGA"
     /// El lienzo avisa de que ya está montado y puede recibir datos.
     /// </summary>
     event ControlListo();
+
+    /// <summary>
+    /// El operario ha cambiado algo de la barra. Llega entera, en el JSON de Preparar, para que la
+    /// página la guarde.
+    /// </summary>
+    event BarraCambiada(prm_BarraJson: Text);
 
     /// <summary>
     /// El operario ha pulsado una ubicación en el mapa.

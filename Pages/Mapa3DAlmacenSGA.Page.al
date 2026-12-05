@@ -23,6 +23,8 @@ page 51122 "Mapa 3D Almacen SGA"
     InsertAllowed = false;
     DeleteAllowed = false;
     ModifyAllowed = false;
+    // Lo que el usuario deja puesto lo guarda Cod. "Gestion Mapa SGA" (LeerVistaMapa3D y
+    // GuardarVistaMapa3D), con la barra del lienzo incluida, que SaveValues no alcanza.
     SaveValues = false;
     AboutTitle = 'Mapa 3D de almacén';
     AboutText = 'Dibuja el almacén en tres vistas: 3D, planta (desde arriba) y frente de un pasillo, que es la de trabajo. Colorea por estado, rotación ABC o caducidad, y busca un producto o una ubicación. Arrastre una ubicación con contenido y suéltela sobre otra para trasladar su mercancía; pulse una ubicación para ver qué contiene.';
@@ -126,6 +128,12 @@ page 51122 "Mapa 3D Almacen SGA"
                         Refrescar(true);
                 end;
 
+                trigger BarraCambiada(prm_Barra: Text)
+                begin
+                    // Se guarda al cerrar la página.
+                    Barra := prm_Barra;
+                end;
+
                 trigger PasilloSeleccionado(prm_Pasillo: Text)
                 var
                     anterior: Integer;
@@ -166,6 +174,22 @@ page 51122 "Mapa 3D Almacen SGA"
                     Refrescar(false);
                 end;
             }
+            action(LiberarFiltros)
+            {
+                Caption = 'Liberar filtros';
+                ToolTip = 'Quita la zona, el pasillo y lo elegido en la barra del mapa (vista, color, búsqueda, Grupo IIEE, zona resaltada, Pasillos y Nº ubicación) y dibuja el almacén entero.';
+                ApplicationArea = All;
+                Image = ClearFilter;
+
+                trigger OnAction()
+                begin
+                    FiltroZona := '';
+                    FiltroPasillo := 0;
+                    Barra := '';
+                    BarraPendiente := true;
+                    Refrescar(false);
+                end;
+            }
             action(VerRejilla)
             {
                 Caption = 'Ver como rejilla';
@@ -184,6 +208,9 @@ page 51122 "Mapa 3D Almacen SGA"
                 actionref(Actualizar_Promoted; Actualizar)
                 {
                 }
+                actionref(LiberarFiltros_Promoted; LiberarFiltros)
+                {
+                }
             }
         }
     }
@@ -197,22 +224,34 @@ page 51122 "Mapa 3D Almacen SGA"
         FiltroPasillo: Integer;
         Resumen: Text;
         ControlPreparado: Boolean;
+        // Abierta desde el análisis ABC (Preparar): ni recupera ni guarda lo del usuario.
         Preparada: Boolean;
         // Cálculo ABC con el que se colorea por clase; 0, el último del almacén.
         NoCalculoABC: Integer;
-        CriterioInicial: Text;
-        BusquedaInicial: Text;
+        // Lo elegido en la barra del lienzo, en el JSON de su Preparar.
+        Barra: Text;
+        // Barra que hay que poner en el lienzo en cuanto se dibuje.
+        BarraPendiente: Boolean;
 
     trigger OnOpenPage()
     var
         rConfig: Record "Config. SGA";
     begin
         rConfig.ObtenerConfig();
+        if not Preparada then
+            if cMapa.LeerVistaMapa3D(FiltroAlmacen, FiltroZona, FiltroPasillo, Barra) then
+                BarraPendiente := true
+            else
+                FiltroZona := rConfig."Zona por Defecto";
         if FiltroAlmacen = '' then
             FiltroAlmacen := rConfig."Almacen por Defecto";
-        if not Preparada then
-            FiltroZona := rConfig."Zona por Defecto";
         // No se dibuja aquí: hay que esperar a que el lienzo avise de que está montado.
+    end;
+
+    trigger OnClosePage()
+    begin
+        if not Preparada then
+            cMapa.GuardarVistaMapa3D(FiltroAlmacen, FiltroZona, FiltroPasillo, Barra);
     end;
 
     /// <summary>
@@ -222,12 +261,18 @@ page 51122 "Mapa 3D Almacen SGA"
     /// posición) está un producto en el cálculo que se está mirando.
     /// </summary>
     procedure Preparar(prm_Almacen: Code[10]; prm_NoCalculoABC: Integer; prm_Criterio: Text; prm_Busqueda: Text)
+    var
+        barraJson: JsonObject;
     begin
         FiltroAlmacen := prm_Almacen;
         FiltroZona := '';
         NoCalculoABC := prm_NoCalculoABC;
-        CriterioInicial := prm_Criterio;
-        BusquedaInicial := prm_Busqueda;
+        // Búsqueda exacta: es un producto concreto, no un trozo de texto.
+        barraJson.Add('c', prm_Criterio);
+        barraJson.Add('b', prm_Busqueda);
+        barraJson.Add('x', true);
+        barraJson.WriteTo(Barra);
+        BarraPendiente := true;
         Preparada := true;
     end;
 
@@ -251,9 +296,9 @@ page 51122 "Mapa 3D Almacen SGA"
             CurrPage.Lienzo.Actualizar(datos)
         else
             CurrPage.Lienzo.Dibujar(datos);
-        if Preparada then begin
-            CurrPage.Lienzo.Preparar(CriterioInicial, BusquedaInicial);
-            Preparada := false;
+        if BarraPendiente then begin
+            BarraPendiente := false;
+            CurrPage.Lienzo.Preparar(Barra);
         end;
         if FiltroAlmacen = '' then
             Resumen := IndiqueAlmacenLbl;

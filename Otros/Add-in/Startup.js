@@ -76,8 +76,8 @@
         SGA3D.fijarGrupos(grupos);
     };
 
-    window.Preparar = function (criterio, texto) {
-        SGA3D.preparar(criterio, texto);
+    window.Preparar = function (barra) {
+        SGA3D.preparar(barra);
     };
 
     if (document.readyState === 'loading') {

@@ -167,6 +167,16 @@ table 51105 "Cue SGA"
                                                                 "Cod. Bin Destino" = filter(<> ''),
                                                                 Estado = filter(Pendiente | Parcial)));
         }
+        // El mismo filtro que Ubicacion SGA.FiltrarPickingVacias.
+        field(49; "Picking Vacios"; Integer)
+        {
+            Caption = 'Huecos de picking vacíos';
+            Editable = false;
+            FieldClass = FlowField;
+            CalcFormula = count("Ubicacion SGA" where("Cod. Almacen" = field("Filtro Almacen"),
+                                                      "Estado SGA" = const(Vacia),
+                                                      "Tipo Ubicacion" = const(Picking)));
+        }
         field(48; "Desvios Hoy"; Integer)
         {
             Caption = 'Desvíos de ubicación hoy';

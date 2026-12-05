@@ -44,7 +44,8 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 ## Cómo se repone el picking
 
 - En cuanto una ubicación de picking se queda **a cero** de un producto, por el movimiento que sea, se planifica sola su **reposición** desde almacenamiento.
-- *Planificar reposiciones* (a mano o programado) repone además los productos que no tienen nada en picking.
+- *Planificar reposiciones* (a mano o programado) rellena además los huecos de picking vacíos con su producto fijo o el último que tuvieron, y lleva a picking los productos que no tienen nada allí, los de más rotación primero.
+- *Huecos de picking vacíos SGA* enseña cada hueco vacío y qué pasará con él, y deja elegir a mano con qué producto se rellena.
 - Se trae **un palé como mucho**, a la misma ubicación de picking o a otra con sitio, que queda guardada para ese producto.
 - Se prepara como un picking: los usuarios marcados como **Carretillero SGA** las reciben con *Siguiente orden*.
 - **Coste aceptado**: entre que se vacía el picking y llega la reposición, una venta de ese producto coge de almacenamiento.

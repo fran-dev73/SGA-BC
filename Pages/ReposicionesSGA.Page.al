@@ -158,6 +158,13 @@ page 51132 "Reposiciones SGA"
                 RunObject = page "Ficha Orden Picking SGA";
                 RunPageLink = "No. Orden" = field("No. Orden");
             }
+            action(VerHuecosVacios)
+            {
+                Caption = 'Huecos de picking vacíos';
+                ToolTip = 'Abre los huecos de picking vacíos: si tienen reposición en camino, si se rellenarán solos o por qué no, y permite elegir a mano con qué producto se rellenan.';
+                Image = BinContent;
+                RunObject = page "Huecos Picking Vacios SGA";
+            }
         }
         area(Promoted)
         {
@@ -172,6 +179,9 @@ page 51132 "Reposiciones SGA"
                 {
                 }
                 actionref(Cancelar_Promoted; Cancelar)
+                {
+                }
+                actionref(VerHuecosVacios_Promoted; VerHuecosVacios)
                 {
                 }
             }

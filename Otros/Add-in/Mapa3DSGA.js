@@ -60,6 +60,7 @@ var SGA3D = (function () {
     var hover = null;
     var seHaMovido = false;
     var verEtiquetas = true;
+    var esperaBusqueda = null; // temporizador para avisar a AL cuando se deja de escribir
     var pasilloActivo = '';  // pasillo elegido; vacío = todos
     var pasillos = [];       // pasillos presentes en los datos, ordenados
 
@@ -256,10 +257,12 @@ var SGA3D = (function () {
             if (accion === 'pasillos') {
                 separarPasillos = !separarPasillos;
                 e.target.classList.toggle('sga3d-on', separarPasillos);
+                avisarBarra();
             }
             if (accion === 'etiquetas') {
                 verEtiquetas = !verEtiquetas;
                 e.target.classList.toggle('sga3d-on', verEtiquetas);
+                avisarBarra();
             }
             proyectar();
             pintar();
@@ -273,6 +276,7 @@ var SGA3D = (function () {
             colorear = e.target.value;
             pintarLeyenda();
             pintar();
+            avisarBarra();
         });
 
         cont.querySelector('#sga3d-buscar').addEventListener('input', function (e) {
@@ -280,18 +284,23 @@ var SGA3D = (function () {
             busquedaExacta = false;
             mostrarInfo(hover);
             pintar();
+            // Se avisa al dejar de escribir, no con cada tecla.
+            window.clearTimeout(esperaBusqueda);
+            esperaBusqueda = window.setTimeout(avisarBarra, 400);
         });
 
         cont.querySelector('#sga3d-grupo').addEventListener('change', function (e) {
             grupoIIEE = e.target.value;
             mostrarInfo(hover);
             pintar();
+            avisarBarra();
         });
 
         cont.querySelector('#sga3d-zona').addEventListener('change', function (e) {
             zonaResaltada = e.target.value;
             mostrarInfo(hover);
             pintar();
+            avisarBarra();
         });
 
         canvas.addEventListener('mousedown', function (e) {
@@ -513,6 +522,22 @@ var SGA3D = (function () {
         actualizarBarra();
         encuadrarVista();
         avisarPasillo();
+        avisarBarra();
+    }
+
+    // La página guarda la barra para la próxima vez: se le manda entera en el JSON de preparar.
+    function avisarBarra() {
+        var caja = document.getElementById('sga3d-buscar');
+        avisarAL('BarraCambiada', [JSON.stringify({
+            v: vista,
+            c: colorear,
+            b: caja ? caja.value : '',
+            x: busquedaExacta,
+            g: grupoIIEE,
+            z: zonaResaltada,
+            s: separarPasillos,
+            e: verEtiquetas
+        })]);
     }
 
     // Botones de la vista activa, los que solo valen en la 3D y el texto de ayuda.
@@ -1924,22 +1949,31 @@ var SGA3D = (function () {
             sincronizarGrupos();
         },
 
-        // La llama AL para abrir el mapa con un criterio de color ('estado', 'abc' o
-        // 'caducidad') y un texto ya buscado (producto o ubicación). Deja los controles de la
-        // barra igual que si el operario los hubiera elegido.
-        preparar: function (criterio, texto) {
-            var combo = document.getElementById('sga3d-color');
-            var caja = document.getElementById('sga3d-buscar');
-            if (CRITERIOS[criterio]) {
-                colorear = criterio;
-                if (combo) { combo.value = criterio; }
-                pintarLeyenda();
-            }
-            busqueda = String(texto || '').trim().toUpperCase();
-            busquedaExacta = busqueda !== '';
-            if (caja) { caja.value = texto || ''; }
-            mostrarInfo(null);
-            pintar();
+        // La llama AL, después de cargar, con la barra en el JSON de avisarBarra: la guardada
+        // del usuario, la del análisis ABC o vacía (Liberar filtros). Deja los controles igual
+        // que si el operario los hubiera elegido; lo que no venga vuelve a su valor inicial.
+        preparar: function (json) {
+            var b;
+            try { b = JSON.parse(json || '{}') || {}; } catch (err) { b = {}; }
+            var raiz = canvas ? canvas.parentElement : null;
+            if (!raiz) { return; }
+            colorear = CRITERIOS[b.c] ? b.c : 'estado';
+            raiz.querySelector('#sga3d-color').value = colorear;
+            pintarLeyenda();
+            raiz.querySelector('#sga3d-buscar').value = b.b || '';
+            busqueda = String(b.b || '').trim().toUpperCase();
+            busquedaExacta = busqueda !== '' && b.x === true;
+            // Los desplegables ya están llenos (cargar va antes): sincronizar suelta lo que no esté.
+            grupoIIEE = b.g || '';
+            sincronizarGrupos();
+            zonaResaltada = b.z || '';
+            sincronizarZonas();
+            separarPasillos = b.s !== false;
+            raiz.querySelector('[data-accion="pasillos"]').classList.toggle('sga3d-on', separarPasillos);
+            verEtiquetas = b.e !== false;
+            raiz.querySelector('[data-accion="etiquetas"]').classList.toggle('sga3d-on', verEtiquetas);
+            // Encuadra y repinta con todo lo anterior ya puesto.
+            cambiarVista(AYUDA[b.v] ? b.v : '3d');
         },
         listo: function () { avisarAL('ControlListo', []); }
     };

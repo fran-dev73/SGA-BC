@@ -79,6 +79,7 @@ report 51107 "Inicializar Contenido SGA"
 
     local procedure Ejecutar()
     var
+        rUbicacionSGA: Record "Ubicacion SGA";
         cContenido: Codeunit "Gestion Contenido SGA";
         cUbicaciones: Codeunit "Gestion Ubicaciones SGA";
         cConfirmMgt: Codeunit "Confirm Management";
@@ -106,8 +107,10 @@ report 51107 "Inicializar Contenido SGA"
                     exit;
 
         cContenido.Inicializar(codAlmacen, Producto.GetView());
-        if blnEliminarUbicaciones then
-            eliminadas := cUbicaciones.EliminarUbicaciones(codAlmacen);
+        if blnEliminarUbicaciones then begin
+            rUbicacionSGA.SetRange("Cod. Almacen", codAlmacen);
+            eliminadas := cUbicaciones.EliminarUbicaciones(rUbicacionSGA);
+        end;
 
         if not GuiAllowed() then
             exit;

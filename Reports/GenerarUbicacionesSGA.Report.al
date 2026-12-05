@@ -7,9 +7,8 @@ using System.Utilities;
 /// Report Generar Ubicaciones SGA (ID 51100).
 /// Alta masiva de ubicaciones: recorre los rangos de pasillo, estantería y altura de un
 /// almacén y crea lo que falte, tanto en la topología existente como en los datos SGA. El
-/// código sale como pasillo-estantería-altura con ceros a la izquierda (101-15-03). Pasillo y
-/// estantería van de uno en uno; la altura, de 10 en 10 desde la inicial sin pasar de la
-/// final (00, 10, 20…).
+/// código sale como pasillo-estantería-altura con ceros a la izquierda (101-15-03). Pasillo,
+/// estantería y altura van de uno en uno.
 ///
 /// Se genera por almacén y zona: las ubicaciones nuevas nacen en la zona indicada y con el
 /// tipo indicado. Sin zona, quedan sin zona.
@@ -138,7 +137,7 @@ report 51100 "Generar Ubicaciones SGA"
                     field(AlturaHasta; txtAlturaHasta)
                     {
                         Caption = 'Altura hasta';
-                        ToolTip = 'Altura más alta de cada estantería, con dos dígitos como en el código: de 00 a 99. Se crean las alturas desde la inicial, de 10 en 10, sin pasar de esta: de 00 a 30, las 00, 10, 20 y 30.';
+                        ToolTip = 'Altura más alta de cada estantería, con dos dígitos como en el código: de 00 a 99. Se crean todas las alturas del rango: de 00 a 03, las 00, 01, 02 y 03.';
                         ApplicationArea = All;
 
                         trigger OnValidate()

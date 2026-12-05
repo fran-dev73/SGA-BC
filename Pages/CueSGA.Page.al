@@ -64,6 +64,13 @@ page 51111 "Cue SGA"
                     ApplicationArea = All;
                     DrillDownPageId = "Reposiciones SGA";
                 }
+                field("Picking Vacios"; Rec."Picking Vacios")
+                {
+                    ToolTip = 'Huecos de picking vacíos: si tienen reposición en camino, si se rellenarán solos o por qué no.';
+                    ApplicationArea = All;
+                    DrillDownPageId = "Huecos Picking Vacios SGA";
+                    Style = Ambiguous;
+                }
                 field("Ordenes Terminadas Hoy"; Rec."Ordenes Terminadas Hoy")
                 {
                     ToolTip = 'Órdenes de picking terminadas en la fecha de trabajo.';

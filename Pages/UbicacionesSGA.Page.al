@@ -17,8 +17,10 @@ page 51100 "Ubicaciones SGA"
     CardPageId = "Ficha Ubicacion SGA";
     // Como en las listas estándar: se edita en la ficha. Desde Configuración se abre normal
     // (Nuevo, Eliminar y ficha editable); desde Consultas, con AbrirSoloConsulta (solo ver).
-    // Eliminar es el estándar: solo vacía (OnDelete de la tabla).
+    // Eliminar es la acción propia, para una o varias seleccionadas: borra solo las vacías
+    // (Cod. "Gestion Ubicaciones SGA".EliminarUbicaciones); el estándar no borra en grupo.
     Editable = false;
+    DeleteAllowed = false;
 
     layout
     {
@@ -245,6 +247,38 @@ page 51100 "Ubicaciones SGA"
                     CurrPage.Update(false);
                 end;
             }
+            action(Eliminar)
+            {
+                Caption = 'Eliminar';
+                ToolTip = 'Elimina las ubicaciones seleccionadas, una o varias, que estén vacías; las que tienen contenido se quedan. Para muchas, filtre la lista y seleccione todas con Ctrl+A.';
+                ApplicationArea = All;
+                Image = Delete;
+                Visible = not SoloConsulta;
+
+                trigger OnAction()
+                var
+                    rSeleccion: Record "Ubicacion SGA";
+                    cUbicaciones: Codeunit "Gestion Ubicaciones SGA";
+                    cConfirmMgt: Codeunit "Confirm Management";
+                    seleccionadas: Integer;
+                    eliminadas: Integer;
+                    EliminarQst: Label 'Se van a eliminar %1 ubicaciones. Las que tengan contenido no se borran. No se puede deshacer.\¿Desea continuar?', Comment = '%1 = número de ubicaciones seleccionadas';
+                    UbicacionesEliminadasMsg: Label 'Se han eliminado %1 ubicaciones.', Comment = '%1 = número de ubicaciones';
+                    QuedanConContenidoMsg: Label 'Se han eliminado %1 ubicaciones. %2 tienen contenido y no se han borrado.', Comment = '%1 = eliminadas, %2 = las que se quedan';
+                begin
+                    CurrPage.SetSelectionFilter(rSeleccion);
+                    seleccionadas := rSeleccion.Count();
+                    if not cConfirmMgt.GetResponseOrDefault(StrSubstNo(EliminarQst, seleccionadas), false) then
+                        exit;
+
+                    eliminadas := cUbicaciones.EliminarUbicaciones(rSeleccion);
+                    if eliminadas = seleccionadas then
+                        Message(UbicacionesEliminadasMsg, eliminadas)
+                    else
+                        Message(QuedanConContenidoMsg, eliminadas, seleccionadas - eliminadas);
+                    CurrPage.Update(false);
+                end;
+            }
             action(LiberarReserva)
             {
                 Caption = 'Liberar reserva';
@@ -322,6 +356,7 @@ page 51100 "Ubicaciones SGA"
                 {
                 }
                 actionref(ImprimirEtiquetas_Promoted; ImprimirEtiquetas) { }
+                actionref(Eliminar_Promoted; Eliminar) { }
                 actionref(LiberarReserva_Promoted; LiberarReserva) { }
                 actionref(AlternarBloqueo_Promoted; AlternarBloqueo)
                 {
@@ -411,16 +446,6 @@ page 51100 "Ubicaciones SGA"
     trigger OnAfterGetCurrRecord()
     begin
         CurrPage.MovimientosFactBox.Page.MostrarUbicacion(Rec."Cod. Almacen", Rec."Cod. Bin");
-    end;
-
-    trigger OnDeleteRecord(): Boolean
-    var
-        SoloConsultaErr: Label 'Desde Consultas las ubicaciones solo se consultan. Para eliminarlas, abra Ubicaciones SGA desde Configuración.';
-    begin
-        // Una lista no editable sigue dejando borrar: en solo consulta se impide aquí.
-        if SoloConsulta then
-            Error(SoloConsultaErr);
-        exit(true);
     end;
 
     /// <summary>

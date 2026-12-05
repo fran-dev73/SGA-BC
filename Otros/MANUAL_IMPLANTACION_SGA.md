@@ -114,9 +114,9 @@ Las zonas reservadas se leen al empezar cada pantalla o proceso: un cambio en el
 
 Se crean, cambian y eliminan solo desde el menú *Almacén SGA - Configuración*. Desde *Consultas*, *Ubicaciones SGA* y su ficha se abren en modo ver.
 
-- **Ubicaciones del almacén** (en Configuración) abre *Ubicaciones SGA* con **Nuevo** y **Eliminar**, y la ficha editable. **Nuevo** crea una ubicación suelta a mano (por ejemplo un fondo de pasillo). El código tiene que ser `xxx-xx-xx` con los mismos límites que *Generar ubicaciones*: pasillo de 001 a 999, estantería de 01 a 99 y altura de 00 a 99; la descripción nace con el código y se cambia en la ficha, y la secuencia sale del código. **Eliminar** (en la lista, para las seleccionadas, y en la ficha) no deja borrar una ubicación con contenido: lo dice antes de pedir confirmación.
+- **Ubicaciones del almacén** (en Configuración) abre *Ubicaciones SGA* con **Nuevo** y **Eliminar**, y la ficha editable. **Nuevo** crea una ubicación suelta a mano (por ejemplo un fondo de pasillo). El código tiene que ser `xxx-xx-xx` con los mismos límites que *Generar ubicaciones*: pasillo de 001 a 999, estantería de 01 a 99 y altura de 00 a 99; la descripción nace con el código y se cambia en la ficha, y la secuencia sale del código. **Eliminar** en la lista borra las seleccionadas, una o muchas (filtre y seleccione todas con Ctrl+A): pide confirmación, borra las vacías, deja las que tienen contenido y dice cuántas ha borrado y cuántas se quedan. En la ficha, **Eliminar** borra esa ubicación si está vacía.
 
-- **Generar ubicaciones** crea los huecos de golpe. Pide almacén, zona, pasillo desde y hasta (1 a 999), estantería desde y hasta (1 a 99), altura desde y hasta (dos cifras, de 00 a 99), tipo de ubicación y capacidad en palés. Pasillo y estantería van de uno en uno. La altura va de 10 en 10 desde la inicial sin pasar de la final: de 00 a 40 crea 00, 10, 20, 30 y 40.
+- **Generar ubicaciones** crea los huecos de golpe. Pide almacén, zona, pasillo desde y hasta (1 a 999), estantería desde y hasta (1 a 99), altura desde y hasta (dos cifras, de 00 a 99), tipo de ubicación y capacidad en palés. Pasillo, estantería y altura van de uno en uno: el pasillo 108 con estanterías de 01 a 21 y alturas de 00 a 03 crea 84 ubicaciones, de 108-01-00 a 108-21-03.
 - El código sale como `pasillo-estantería-altura` con ceros: `101-15-03`. De él salen la secuencia de picking (el orden de recorrido: cuanto menor, antes) y los mapas.
 - Lánzalo una vez por zona y por grupo de pasillos iguales. Se puede relanzar para ampliar: lo que ya existe no se toca.
 - Al terminar dice cuántas ha creado, cuántas ya existían y cuántas posiciones de un fondo de pasillo se han saltado.
@@ -152,7 +152,7 @@ Ubica en los huecos el stock que ya tiene BC. Menú **Configuración** > **Carga
 
 Con el almacén lleno, que no se puede vaciar para que la carga lo ubique, el stock se da de alta donde ya está, palé a palé desde la PDA, con **Alta de stock SGA** (manual de usuario, apartado 4). No limita la cantidad a lo pendiente de ubicar: lo que no cuadre con BC sale en la **Conciliación**.
 
-**Cerrar la carga inicial.** La carga se puede hacer con este proceso, a mano (*Ubicar producto*, *Alta de stock* desde la PDA) o mezclando los dos. Cuando se da por terminada, en *Configuración SGA* se pulsa **Cerrar carga inicial**. Pide confirmación y guarda en **Último mov. carga inicial** el último movimiento de producto de BC en ese momento.
+**Cerrar la carga inicial.** La carga se puede hacer con este proceso, a mano (*Ubicar producto*, *Alta de stock* desde la PDA) o mezclando los dos. Cuando se da por terminada, en *Configuración SGA* se pulsa **Cerrar carga inicial**. Pide confirmación y guarda en **Último mov. carga inicial** el último movimiento de producto de BC en ese momento. Es el arranque de SGA: pone en marcha también las tareas programadas (apartado 9). Si falta el almacén por defecto o la numeración *Nºs orden SGA*, no cierra y dice qué falta.
 
 - Las recepciones, los ensamblados y las tareas de producción registrados hasta ese movimiento ya formaban parte del stock que se intentó ubicar. No vuelven a salir en *Ubicar recepciones*, *Ubicar ensamblados* ni *Imprimir y ubicar*.
 - Lo que no se pudo ubicar queda solo en **Pendiente de ubicar**.
@@ -182,12 +182,14 @@ Antes de importar, en la base definitiva tienen que existir con los mismos códi
 
 ## 9. Tareas programadas
 
-Algunas tareas se pueden dejar en la cola de proyectos de BC para que corran solas. No vienen dadas de alta: hay que crearlas en **Cola de proyectos** > **Nueva entrada**, con *Tipo de objeto a ejecutar* = **Codeunit** y el ID indicado.
+Las tareas de SGA de la cola de proyectos se crean y se ponen en marcha solas al pulsar **Cerrar carga inicial**, en la categoría **SGA**. **Preparar SGA**, en *Configuración SGA*, hace lo mismo cuando haga falta: crea las que falten y pone en marcha las que estén paradas, sin duplicar ni cambiar la programación de las que ya existen. Los horarios se pueden cambiar después en la propia entrada de la **Cola de proyectos**.
 
 | Tarea | Codeunit (ID) | Qué hace | Cuándo |
 |---|---|---|---|
-| Planificar reposiciones | *Reposiciones SGA* (51113) | Repone el picking de los productos que lo necesitan | Cada hora o cada noche |
-| Análisis ABC | *Análisis ABC SGA* (51107) | Calcula las clases de rotación (solo observa) | Una vez por semana |
+| Planificar reposiciones SGA | *Reposiciones SGA* (51113) | Rellena los huecos de picking vacíos (producto fijo o el último que tuvieron) y lleva a picking los productos que no están, los de más rotación primero | Cada hora de 7:00 a 20:00, de lunes a viernes |
+| Análisis ABC SGA | *Análisis ABC SGA* (51107) | Calcula las clases de rotación | Los lunes a las 3:00 |
+
+Las tareas se ejecutan con el usuario que las pone en marcha: tiene que tener licencia completa, el permiso de SGA y permiso para la cola de proyectos.
 
 La segunda ronda de picking no se programa: se lanza a mano desde **Órdenes de picking SGA**.
 
@@ -222,4 +224,4 @@ Antes de dar el almacén por operativo:
 - [ ] Etiquetas impresas y pegadas por pasillos (apartado 6).
 - [ ] **Cerrar carga inicial** pulsado al dar la carga por terminada, se haya hecho con el proceso o a mano (apartado 7).
 - [ ] Un pedido de prueba de principio a fin, con la PDA y con el navegador.
-- [ ] Tareas programadas dadas de alta (apartado 9).
+- [ ] Tareas programadas en marcha en *Cola de proyectos*, categoría SGA (apartado 9).

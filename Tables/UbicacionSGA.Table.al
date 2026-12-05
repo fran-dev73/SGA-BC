@@ -679,6 +679,19 @@ table 51101 "Ubicacion SGA"
     end;
 
     /// <summary>
+    /// Deja solo los huecos de picking vacíos del almacén, en el orden del recorrido. El estado
+    /// Vacia ya excluye los bloqueados, que tienen su propio estado. Es el mismo filtro que la
+    /// lista Huecos de picking vacíos SGA y la pila del rol center.
+    /// </summary>
+    procedure FiltrarPickingVacias(prm_Almacen: Code[10])
+    begin
+        SetCurrentKey("Cod. Almacen", "Estado SGA", "Secuencia Picking");
+        SetRange("Cod. Almacen", prm_Almacen);
+        SetRange("Estado SGA", "Estado SGA"::Vacia);
+        SetRange("Tipo Ubicacion", "Tipo Ubicacion"::Picking);
+    end;
+
+    /// <summary>
     /// Expresión de estilo del % de ocupación: verde por debajo del 80 %, ámbar del 80 al
     /// 99 % y rojo desde el 100 %. Sin capacidad declarada (sin límite), sin color.
     /// </summary>

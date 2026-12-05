@@ -173,6 +173,20 @@ page 51106 "Config. SGA"
                     Rec.CerrarCargaInicial();
                 end;
             }
+            action(PrepararSGA)
+            {
+                Caption = 'Preparar SGA';
+                ToolTip = 'Comprueba la configuración mínima y pone en marcha las tareas de SGA de la cola de proyectos (reposiciones y análisis ABC). Cerrar carga inicial ya lo hace; úselo para rehacerlo si se ha borrado o parado alguna tarea. Lo que ya existe no se duplica.';
+                ApplicationArea = All;
+                Image = Setup;
+
+                trigger OnAction()
+                var
+                    cArranque: Codeunit "Arranque SGA";
+                begin
+                    Message(cArranque.PrepararSGA());
+                end;
+            }
             action(PaqueteConfiguracion)
             {
                 Caption = 'Crear paquete de configuración SGA';
@@ -223,6 +237,9 @@ page 51106 "Config. SGA"
                 {
                 }
                 actionref(CerrarCargaInicial_Promoted; CerrarCargaInicial)
+                {
+                }
+                actionref(PrepararSGA_Promoted; PrepararSGA)
                 {
                 }
             }

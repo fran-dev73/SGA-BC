@@ -539,6 +539,42 @@ codeunit 51102 "Gestion Mapa SGA"
         lista.WriteTo(resultado);
     end;
 
+    /// <summary>
+    /// Lo que el usuario dejó puesto en el mapa 3D al cerrarlo: almacén, zonas, pasillo y la
+    /// barra del lienzo (el JSON que entiende su Preparar). Devuelve false si no hay nada guardado.
+    /// </summary>
+    procedure LeerVistaMapa3D(var prm_Almacen: Code[10]; var prm_FiltroZona: Text; var prm_Pasillo: Integer; var prm_Barra: Text): Boolean
+    var
+        vistaJson: JsonObject;
+        guardado: Text;
+    begin
+        if not IsolatedStorage.Get(VistaMapa3DTok, DataScope::User, guardado) then
+            exit(false);
+        if not vistaJson.ReadFrom(guardado) then
+            exit(false);
+        prm_Almacen := CopyStr(vistaJson.GetText('almacen', true), 1, MaxStrLen(prm_Almacen));
+        prm_FiltroZona := vistaJson.GetText('zona', true);
+        prm_Pasillo := vistaJson.GetInteger('pasillo', true);
+        prm_Barra := vistaJson.GetText('barra', true);
+        exit(true);
+    end;
+
+    /// <summary>
+    /// Guarda, por usuario y para la próxima vez, lo que tiene puesto en el mapa 3D.
+    /// </summary>
+    procedure GuardarVistaMapa3D(prm_Almacen: Code[10]; prm_FiltroZona: Text; prm_Pasillo: Integer; prm_Barra: Text)
+    var
+        vistaJson: JsonObject;
+        guardado: Text;
+    begin
+        vistaJson.Add('almacen', prm_Almacen);
+        vistaJson.Add('zona', prm_FiltroZona);
+        vistaJson.Add('pasillo', prm_Pasillo);
+        vistaJson.Add('barra', prm_Barra);
+        vistaJson.WriteTo(guardado);
+        IsolatedStorage.Set(VistaMapa3DTok, guardado, DataScope::User);
+    end;
+
     var
         cUbicaciones: Codeunit "Gestion Ubicaciones SGA";
         // Una instancia para toda la carga: guarda lo leído de cada producto.
@@ -549,4 +585,5 @@ codeunit 51102 "Gestion Mapa SGA"
         ClasesAlmacen: Code[10];
         ClasesCalculo: Integer;
         ClasesLeidas: Boolean;
+        VistaMapa3DTok: Label 'MapaAlmacen3D', Locked = true;
 }
