@@ -15,7 +15,9 @@ using Microsoft.Inventory.Location;
 /// Es también la tabla de stock por lote en memoria: "Pendiente Ubicar SGA" y la carga inicial
 /// la usan como temporal, y para eso llevan los campos 90 a 96 (caducidad, lo que está en
 /// documentos, lo que se ubica desde la página, su desglose y, en Pendiente de ubicar, el
-/// origen y su documento), que la conciliación no rellena.
+/// origen y su documento), que la conciliación no rellena. La simulación del paso a lotes
+/// (Cod. "Paso a Lotes SGA") la usa igual, con los campos 97 y 98 (situación y si no se puede
+/// pasar).
 /// </summary>
 table 51107 "Buffer Conciliacion SGA"
 {
@@ -118,6 +120,18 @@ table 51107 "Buffer Conciliacion SGA"
             Caption = 'Documento';
             DataClassification = ToBeClassified;
             ToolTip = 'Nº del documento de BC con el que entró el stock: el albarán de compra, el ensamblado, el diario… En blanco si se quitó en SGA.';
+        }
+        field(97; Situacion; Text[250])
+        {
+            Caption = 'Situación';
+            DataClassification = ToBeClassified;
+            ToolTip = 'En la simulación del paso a lotes: qué pasaría con el producto en ese almacén (cuadra, diferencia entre BC y SGA, lo que impide pasarlo) o, en una línea de lote, que ese lote se crearía en BC.';
+        }
+        field(98; "No Se Puede Pasar"; Boolean)
+        {
+            Caption = 'No se puede pasar';
+            DataClassification = ToBeClassified;
+            ToolTip = 'En la simulación del paso a lotes: el producto no se puede pasar a lotes ahora; la situación dice por qué.';
         }
     }
 

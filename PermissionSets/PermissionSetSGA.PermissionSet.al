@@ -1,10 +1,13 @@
 namespace AntonioNadal.SGA;
 
 using AntonioNadal.Produccion;
+using Microsoft.Assembly.Document;
 using Microsoft.Foundation.NoSeries;
 using Microsoft.Inventory.Item;
 using Microsoft.Inventory.Ledger;
 using Microsoft.Inventory.Tracking;
+using Microsoft.Inventory.Transfer;
+using Microsoft.Purchases.Document;
 using Microsoft.Sales.Document;
 using System.Security.AccessControl;
 using System.Security.User;
@@ -51,6 +54,11 @@ permissionset 51100 "PermissionSet-SGA"
         // Al terminar un picking se escribe en el pedido: cantidad a enviar y seguimiento por lote.
         tabledata "Sales Line" = RM,
         tabledata "Reservation Entry" = RIMD,
+        // La simulación del paso a lotes mira si hay compras, traspasos o ensamblados abiertos.
+        tabledata "Purchase Line" = R,
+        tabledata "Transfer Line" = R,
+        tabledata "Assembly Header" = R,
+        tabledata "Assembly Line" = R,
         // Para saber si el usuario es responsable de picking y elegir a quién se asigna una orden.
         tabledata "User Setup" = R,
         tabledata User = R,
@@ -69,6 +77,9 @@ permissionset 51100 "PermissionSet-SGA"
         codeunit "Ventana Progreso SGA" = X,
         codeunit "Reposiciones SGA" = X,
         codeunit "Arranque SGA" = X,
+        codeunit "Paso a Lotes SGA" = X,
+        codeunit "Prueba Entrada Manual SGA" = X,
+        page "Simulacion Paso Lotes SGA" = X,
         codeunit "Lote BC Ensamblado SGA" = X,
         page "Reposiciones SGA" = X,
         page "Huecos Picking Vacios SGA" = X,

@@ -70,6 +70,10 @@ page 51106 "Config. SGA"
                 {
                     ApplicationArea = All;
                 }
+                field("Dias Aviso Caducidad"; Rec."Dias Aviso Caducidad")
+                {
+                    ApplicationArea = All;
+                }
             }
             group(AnalisisABC)
             {
@@ -137,13 +141,91 @@ page 51106 "Config. SGA"
     {
         area(Processing)
         {
-            action(GenerarUbicaciones)
+            // Pasos de la puesta en marcha, en el orden en que se hacen. Config. SGA
+            // (ComprobarCargaAbierta, ComprobarContenidoCargado) da error si se salta el orden.
+            group(PuestaEnMarcha)
             {
-                Caption = 'Generar ubicaciones';
-                ToolTip = 'Crea las ubicaciones que falten en un rango de pasillos, estanterías y alturas, con su zona, tipo y capacidad. Las que ya existen no se tocan.';
-                ApplicationArea = All;
-                Image = CreateForm;
-                RunObject = report "Generar Ubicaciones SGA";
+                Caption = 'Puesta en marcha';
+
+                action(GenerarUbicaciones)
+                {
+                    Caption = 'Generar ubicaciones';
+                    ToolTip = 'Crea las ubicaciones que falten en un rango de pasillos, estanterías y alturas, con su zona, tipo y capacidad. Las que ya existen no se tocan.';
+                    ApplicationArea = All;
+                    Image = CreateForm;
+                    RunObject = report "Generar Ubicaciones SGA";
+                }
+                action(InicializarContenido)
+                {
+                    Caption = 'Inicializar contenido';
+                    ToolTip = 'Deja el almacén sin nada ubicado: borra el contenido, los movimientos de ubicación y las órdenes de picking sin terminar. Las ubicaciones se conservan. Sirve para repetir la carga inicial desde cero: con el almacén entero (sin filtro de productos) vuelve a abrir la carga inicial si estaba cerrada.';
+                    ApplicationArea = All;
+                    Visible = EntornoPruebas;
+                    Image = Delete;
+                    RunObject = report "Inicializar Contenido SGA";
+                }
+                action(CargaInicial)
+                {
+                    Caption = 'Carga inicial de contenido';
+                    ToolTip = 'Ubica el stock actual en los huecos para arrancar el módulo.';
+                    ApplicationArea = All;
+                    Visible = EntornoPruebas;
+                    Image = Import;
+                    RunObject = report "Carga Inicial Contenido SGA";
+                }
+                // Solo para las pruebas del paso a lotes: se borra al terminarlas.
+                action(PrepararPruebaEntradaManual)
+                {
+                    Caption = 'Preparar prueba de entrada manual';
+                    ToolTip = 'Solo en entornos de prueba. Tras la carga inicial, deja el contenido de SGA como si se hubiera hecho la entrada manual: lotes inventados en lo que no tiene lote y diferencias con BC en una muestra de productos. El stock de BC no cambia.';
+                    ApplicationArea = All;
+                    Visible = EntornoPruebas;
+                    Image = TestFile;
+
+                    trigger OnAction()
+                    var
+                        cPrueba: Codeunit "Prueba Entrada Manual SGA";
+                        resumen: Text;
+                    begin
+                        resumen := cPrueba.Preparar();
+                        if resumen <> '' then
+                            Message(resumen);
+                    end;
+                }
+                action(SimularPasoLotes)
+                {
+                    Caption = 'Simular paso a lotes';
+                    ToolTip = 'Enseña, sin registrar nada, qué pasaría al pasar los productos de SGA a lotes de BC a partir de lo contado en SGA: stock de BC, lo contado, la diferencia, los lotes que se crearían y lo que impide pasar cada producto.';
+                    ApplicationArea = All;
+                    Image = Simulate;
+                    RunObject = page "Simulacion Paso Lotes SGA";
+                }
+                action(CerrarCargaInicial)
+                {
+                    Caption = 'Cerrar carga inicial';
+                    ToolTip = 'Da la carga inicial por terminada, se haya hecho con el proceso o a mano. Las recepciones, los ensamblados y las tareas de producción registrados hasta ahora no vuelven a salir para ubicar; lo que siga sin ubicar queda en Pendiente de ubicar.';
+                    ApplicationArea = All;
+                    Image = Close;
+
+                    trigger OnAction()
+                    begin
+                        Rec.CerrarCargaInicial();
+                    end;
+                }
+                action(PrepararSGA)
+                {
+                    Caption = 'Preparar SGA';
+                    ToolTip = 'Comprueba la configuración mínima y pone en marcha las tareas de SGA de la cola de proyectos (reposiciones y análisis ABC). Cerrar carga inicial ya lo hace; úselo para rehacerlo si se ha borrado o parado alguna tarea. Lo que ya existe no se duplica.';
+                    ApplicationArea = All;
+                    Image = Setup;
+
+                    trigger OnAction()
+                    var
+                        cArranque: Codeunit "Arranque SGA";
+                    begin
+                        Message(cArranque.PrepararSGA());
+                    end;
+                }
             }
             action(RecalcularUbicaciones)
             {
@@ -152,40 +234,6 @@ page 51106 "Config. SGA"
                 ApplicationArea = All;
                 Image = Refresh;
                 RunObject = report "Sincronizar Ubicaciones SGA";
-            }
-            action(CargaInicial)
-            {
-                Caption = 'Carga inicial de contenido';
-                ToolTip = 'Ubica el stock actual en los huecos para arrancar el módulo.';
-                ApplicationArea = All;
-                Image = Import;
-                RunObject = report "Carga Inicial Contenido SGA";
-            }
-            action(CerrarCargaInicial)
-            {
-                Caption = 'Cerrar carga inicial';
-                ToolTip = 'Da la carga inicial por terminada, se haya hecho con el proceso o a mano. Las recepciones, los ensamblados y las tareas de producción registrados hasta ahora no vuelven a salir para ubicar; lo que siga sin ubicar queda en Pendiente de ubicar.';
-                ApplicationArea = All;
-                Image = Close;
-
-                trigger OnAction()
-                begin
-                    Rec.CerrarCargaInicial();
-                end;
-            }
-            action(PrepararSGA)
-            {
-                Caption = 'Preparar SGA';
-                ToolTip = 'Comprueba la configuración mínima y pone en marcha las tareas de SGA de la cola de proyectos (reposiciones y análisis ABC). Cerrar carga inicial ya lo hace; úselo para rehacerlo si se ha borrado o parado alguna tarea. Lo que ya existe no se duplica.';
-                ApplicationArea = All;
-                Image = Setup;
-
-                trigger OnAction()
-                var
-                    cArranque: Codeunit "Arranque SGA";
-                begin
-                    Message(cArranque.PrepararSGA());
-                end;
             }
             action(PaqueteConfiguracion)
             {
@@ -230,16 +278,25 @@ page 51106 "Config. SGA"
                 actionref(GenerarUbicaciones_Promoted; GenerarUbicaciones)
                 {
                 }
-                actionref(RecalcularUbicaciones_Promoted; RecalcularUbicaciones)
+                actionref(InicializarContenido_Promoted; InicializarContenido)
                 {
                 }
                 actionref(CargaInicial_Promoted; CargaInicial)
+                {
+                }
+                actionref(PrepararPruebaEntradaManual_Promoted; PrepararPruebaEntradaManual)
+                {
+                }
+                actionref(SimularPasoLotes_Promoted; SimularPasoLotes)
                 {
                 }
                 actionref(CerrarCargaInicial_Promoted; CerrarCargaInicial)
                 {
                 }
                 actionref(PrepararSGA_Promoted; PrepararSGA)
+                {
+                }
+                actionref(RecalcularUbicaciones_Promoted; RecalcularUbicaciones)
                 {
                 }
             }
@@ -249,5 +306,9 @@ page 51106 "Config. SGA"
     trigger OnOpenPage()
     begin
         Rec.ObtenerConfig();
+        EntornoPruebas := Rec.EsEntornoPruebas();
     end;
+
+    var
+        EntornoPruebas: Boolean;
 }

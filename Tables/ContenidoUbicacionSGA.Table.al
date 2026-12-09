@@ -89,7 +89,7 @@ table 51102 "Contenido Ubicacion SGA"
             Caption = 'Fecha caducidad';
             DataClassification = ToBeClassified;
             Editable = false;
-            ToolTip = 'Caducidad del lote. Es el criterio de ordenación cuando la estrategia de picking es FEFO.';
+            ToolTip = 'Caducidad del lote, la de BC. Con la estrategia de picking FEFO, sale antes la más próxima. Lo caducado no se coge en el picking ni en las reposiciones.';
         }
         field(100; "Fecha Entrada"; DateTime)
         {
@@ -281,8 +281,8 @@ table 51102 "Contenido Ubicacion SGA"
     end;
 
     /// <summary>
-    /// Deja solo el contenido que se puede coger de un producto en un almacén: sin bloquear y
-    /// con algo disponible. Es el filtro de partida del picking y de las reubicaciones.
+    /// Deja solo el contenido que se puede coger de un producto en un almacén (FiltrarCogible).
+    /// Es el filtro de partida del picking y de las reubicaciones.
     /// </summary>
     procedure FiltrarDisponible(prm_Almacen: Code[10]; prm_Producto: Code[20])
     begin
@@ -292,12 +292,25 @@ table 51102 "Contenido Ubicacion SGA"
     end;
 
     /// <summary>
-    /// Deja solo las líneas que se pueden coger: sin bloquear y con algo disponible.
+    /// Deja solo las líneas que se pueden coger: sin bloquear, con algo disponible y sin caducar
+    /// (sin caducidad o que caduca hoy o después). Lo caducado se queda en su ubicación hasta
+    /// que alguien decida qué hacer con ello. QuitarFiltroCogible lo deshace.
     /// </summary>
     procedure FiltrarCogible()
     begin
         SetRange(Bloqueado, false);
         SetFilter("Cantidad Disponible", '>%1', 0);
+        SetFilter("Fecha Caducidad", '%1|%2..', 0D, WorkDate());
+    end;
+
+    /// <summary>
+    /// Quita los filtros de FiltrarCogible.
+    /// </summary>
+    procedure QuitarFiltroCogible()
+    begin
+        SetRange(Bloqueado);
+        SetRange("Cantidad Disponible");
+        SetRange("Fecha Caducidad");
     end;
 
     /// <summary>

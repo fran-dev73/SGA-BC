@@ -32,7 +32,7 @@ SGA se apoya en el maestro de BC. Sin estos datos, la configuración de abajo no
 
 1. En *Mi configuración* > *Rol*, elige **Almacén SGA**. El rol de *Procesador de pedidos* tiene los mismos menús. A quien prepara con PDA se le asigna **Preparador SGA (PDA)**.
 2. Menús: **Almacén SGA** (día a día), **Almacén SGA - Consultas**, **Almacén SGA - Informes** y **Almacén SGA - Configuración**. Productos, pedidos y albaranes de venta y compra están en la barra de navegación del rol center.
-3. Conjuntos de permisos: **PermissionSet-SGA** para todos y **SGA - Responsable de almacén** para los responsables (añade *Inicializar contenido*). Quién puede asignar órdenes y cambiar su prioridad lo dice *Responsable picking SGA* en Configuración de usuarios, cuando la configuración exige asignación. Para abrir productos, pedidos y albaranes hacen falta además los permisos estándar de BC.
+3. Conjuntos de permisos: **PermissionSet-SGA** para todos y **SGA - Responsable de almacén** para los responsables (añade *Inicializar contenido*, que solo existe en entornos de prueba). Quién puede asignar órdenes y cambiar su prioridad lo dice *Responsable picking SGA* en Configuración de usuarios, cuando la configuración exige asignación. Para abrir productos, pedidos y albaranes hacen falta además los permisos estándar de BC.
 4. En *Configuración de usuarios*, marca **Responsable picking SGA** a quien asigne órdenes, y **Carretillero SGA** a quien haga las reposiciones.
 
 ## 2. Configuración SGA
@@ -43,7 +43,7 @@ Menú **Almacén SGA - Configuración** > **Configuración SGA**.
 |---|---|
 | General | *Almacén por defecto* y *Zona por defecto* |
 | Ubicaciones por flujo | *Ubic. ajustes*: donde van las faltas que se regularizan. Tiene que ser una ubicación SGA; mejor sin tipo. *Playa por defecto*: la playa con la que nacen las órdenes de picking de venta (apartado 3) |
-| Estrategias | Estrategia de ubicación, de compras y de ensamblados; estrategia de picking (FIFO, FEFO o por orden de ubicación). Ver *Estrategias de ubicación*, más abajo |
+| Estrategias | Estrategia de ubicación, de compras y de ensamblados; estrategia de picking (FIFO, FEFO o por orden de ubicación). Con FEFO, lo que tiene caducidad sale por la más próxima y lo demás por antigüedad, como FIFO. *Días de aviso de caducidad* (30 por defecto): desde cuándo avisa la pila *Caducados o próximos a caducar*. Ver *Estrategias de ubicación*, más abajo |
 | Análisis ABC | Días de ventas y cortes de las clases A y B |
 | Controles | Ver tabla siguiente |
 | Numeración | *Nºs orden SGA*: obligatoria para crear órdenes de picking y reposiciones. Los SSCC no se configuran aquí: ver *Series* en *Antes de empezar* |
@@ -140,7 +140,13 @@ En **Ubicaciones SGA**, selecciona los huecos y pulsa **Imprimir etiquetas**. Ca
 
 ## 7. Carga inicial
 
-Ubica en los huecos el stock que ya tiene BC. Menú **Configuración** > **Carga inicial de contenido**.
+En **producción** el stock se da de alta a mano: *Ubicar producto* o *Alta de stock* desde la PDA. El proceso automático **Carga inicial de contenido** ubica en los huecos el stock que ya tiene BC y es **solo para entornos de prueba**: en producción no sale en *Configuración SGA* y, si se lanza, da error (también en simulación). Lo que sigue de este proceso vale solo para el sandbox; el cierre de la carga, para los dos.
+
+En *Configuración SGA*, el grupo **Puesta en marcha** tiene los pasos en el orden en que se hacen: *Generar ubicaciones* → *Inicializar contenido* (solo sandbox, para repetir desde cero) → *Carga inicial de contenido* (solo sandbox) → *Preparar prueba de entrada manual* (solo sandbox) → *Simular paso a lotes* → *Cerrar carga inicial* → *Preparar SGA*. Si se salta el orden, da error y no hace nada:
+
+- *Carga inicial de contenido* (sin simular) y *Preparar prueba de entrada manual* solo con la carga inicial **sin cerrar**.
+- En un entorno de pruebas, para repetir la puesta en marcha se empieza siempre por *Inicializar contenido* del almacén entero: deja SGA como antes de la carga y, si estaba cerrada, la vuelve a abrir. En producción no hay vuelta atrás: una vez cerrada, la carga no se repite.
+- *Preparar prueba de entrada manual*, *Simular paso a lotes* y *Cerrar carga inicial* piden que haya algo ubicado en SGA (de la carga inicial o de la entrada manual).
 
 1. Antes:
    - los productos tienen *Cód. palé por defecto* y *Unidad medida venta*, y las ubicaciones tienen tipo y capacidad;
@@ -148,7 +154,7 @@ Ubica en los huecos el stock que ya tiene BC. Menú **Configuración** > **Carga
 2. *Ubicación de destino* = **Huecos libres**: cada palé completo a un hueco vacío y el resto junto en otro hueco con sitio. Se llena primero picking y luego almacenamiento. Para que picking no se llene de palés de unos pocos productos, *Máx. ubicaciones de picking por producto* (por defecto 1) limita cuántas ocupa cada uno. Sus ubicaciones reservadas (producto fijo) se llenan igualmente. Los **fondos de pasillo** son lo último: solo se usan cuando no queda sitio en ninguna otra ubicación, y entonces se llenan con varios palés hasta su capacidad. La **materia prima** (*Clase de artículo* = *Mat. prima*) no se parte en palés: cada lote entero va a un solo sitio, primero junto al mismo producto, si no al primer hueco vacío y si no al primer hueco con sitio, en almacenamiento y luego en picking. No necesita palé en su ficha.
 3. Lánzala primero con **Solo simular**: hace la carga completa, enseña lo que no se podría cargar y la deshace.
 4. Al terminar dice cuántas unidades se han ubicado y cuántas se han quedado sin sitio. Si alguna se ha quedado fuera, sale **Resultado de la carga inicial** solo con esas líneas y el motivo de cada una; lo ubicado no se lista. El motivo dice, por separado para almacenamiento y para picking, cuántas ubicaciones hay y por qué no sirven (llenas, bloqueadas, el producto ya tiene su máximo de picking, no vacías…), y acaba con **Para ubicarlo:** y lo que se puede hacer: liberar o crear ubicaciones de ese tipo, subir *Máx. ubicaciones de picking por producto*, desbloquear… Cuando haya sitio, lo que se quedó fuera se ubica repitiendo la carga o a mano con **Ubicar producto**, que cuenta lo mismo que la carga.
-5. Se puede relanzar sin riesgo: carga, lote a lote, solo lo que falta (stock de BC menos lo ya ubicado), lo mismo que cuenta **Ubicar producto**.
+5. Mientras la carga no se cierra, se puede relanzar sin riesgo: carga, lote a lote, solo lo que falta (stock de BC menos lo ya ubicado), lo mismo que cuenta **Ubicar producto**.
 
 Con el almacén lleno, que no se puede vaciar para que la carga lo ubique, el stock se da de alta donde ya está, palé a palé desde la PDA, con **Alta de stock SGA** (manual de usuario, apartado 4). No limita la cantidad a lo pendiente de ubicar: lo que no cuadre con BC sale en la **Conciliación**.
 
@@ -164,7 +170,7 @@ Los productos bloqueados no se cargan: deben tener existencias a cero. Si se des
 
 ## 8. Empezar de cero
 
-**Inicializar contenido** (solo responsables) deja el almacén sin nada ubicado: borra el contenido, los movimientos de ubicación y las órdenes de picking sin terminar. Las ubicaciones y el stock de BC no cambian. Con **Eliminar también las ubicaciones** borra además los huecos del almacén entero. No se puede deshacer.
+**Inicializar contenido** (solo responsables y **solo en entornos de prueba**: en producción no sale en *Configuración SGA* y, si se lanza, da error) deja el almacén sin nada ubicado: borra el contenido, los movimientos de ubicación y las órdenes de picking sin terminar. Las ubicaciones y el stock de BC no cambian. Con **Eliminar también las ubicaciones** borra además los huecos del almacén entero. No se puede deshacer. Sin filtro de productos, si la carga inicial estaba cerrada la vuelve a abrir (lo avisa al pedir confirmación): hasta cerrarla otra vez, las entradas solo se ubican desde *Pendiente de ubicar*. Con filtro de productos, el cierre se queda y lo de esos productos vuelve a *Pendiente de ubicar*.
 
 **Llevar la configuración a otra base** (de un sandbox de pruebas a la definitiva). Se hace con un paquete de configuración estándar de BC:
 
@@ -179,6 +185,18 @@ Los productos bloqueados no se cargan: deben tener existencias a cero. Si se des
 4. Pulsa **Recalcular ubicaciones**, haz la carga inicial (apartado 7) y **Cerrar carga inicial**.
 
 Antes de importar, en la base definitiva tienen que existir con los mismos códigos los almacenes, la serie de *Nos. orden SGA* y los productos que figuren como *Producto fijo*. Los datos de las fichas de producto (*Cód. palé por defecto*, *Clase de artículo*…) no van en este paquete. Los campos SGA de *Configuración de usuarios* (*Responsable picking SGA*, *Carretillero SGA*) tampoco: se marcan en destino.
+
+### Simular el paso a lotes
+
+Para pasar productos sin lotes de BC a seguimiento por lote, lo que manda es lo contado en SGA: primero se hace la entrada manual (*Alta de stock* en la PDA o *Ubicar producto*), tecleando el lote de cada palé. Después, en *Configuración SGA*, **Simular paso a lotes** enseña sin registrar nada, por producto y almacén:
+
+- **Stock BC**, **Contado en SGA** y la **Diferencia**.
+- Debajo, los **lotes que se crearían** en BC con lo contado de cada uno. Lo contado sin lote y el stock que no está en SGA tomarían el lote `INI` con la fecha.
+- La **Situación**: cuadra, diferencia por decidir, no contado en SGA, ya lleva lotes (no se toca) o **no se puede pasar** y por qué (compras o devoluciones de compra abiertas, traspasos sin terminar, reservas, órdenes de picking SGA sin terminar, ensamblados abiertos, stock negativo).
+
+Vistas: *Solo resumen*, *Con diferencia* y *No se pueden pasar*. **Actualizar** la recalcula.
+
+**Prueba en sandbox (temporal, se retira al terminar las pruebas).** *Preparar prueba de entrada manual*, en *Configuración SGA*, solo funciona en entornos de prueba. Tras una *Carga inicial de contenido* real, deja SGA como si se hubiera hecho la entrada manual: pone el lote `MAN-<producto>` a los palés sin lote de productos sin lotes de BC y crea diferencias en una muestra fija de productos (1 de cada 10 con un palé de menos, 1 de cada 20 con uno de más, 1 de cada 20 sin contar). No toca el stock de BC ni las líneas reservadas. Solo se prepara una vez: para repetirla hay que inicializar el contenido y volver a cargar. Orden de la prueba: *Inicializar contenido* → *Carga inicial de contenido* (sin simular) → *Preparar prueba de entrada manual* → *Simular paso a lotes*.
 
 ## 9. Tareas programadas
 

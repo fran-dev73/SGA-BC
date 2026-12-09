@@ -702,8 +702,10 @@ codeunit 51104 "Gestion Picking SGA"
     /// que se recorren uno detrás de otro (1 y 2). Devuelve false si la estrategia no tiene ese
     /// tramo. FIFO y Por orden de ubicación (código de ubicación) van en un tramo. FEFO va en
     /// dos: primero lo que tiene caducidad, de la más próxima a la más lejana, y después lo que
-    /// no la tiene (por la clave, la fecha en blanco iría delante de todas). Al preparador se le
-    /// dice el lote concreto de cada parada.
+    /// no la tiene, por antigüedad como FIFO (por la clave, la fecha en blanco iría delante de
+    /// todas). El filtro de cada tramo va en su propio grupo para sumarse al de FiltrarCogible,
+    /// que ya quita lo caducado, en vez de sustituirlo. Al preparador se le dice el lote
+    /// concreto de cada parada.
     /// </summary>
     local procedure OrdenarPorEstrategia(var prm_Contenido: Record "Contenido Ubicacion SGA"; prm_Estrategia: Enum "Estrategia Picking SGA"; prm_Tramo: Integer): Boolean
     begin
@@ -713,16 +715,21 @@ codeunit 51104 "Gestion Picking SGA"
             prm_Estrategia::"Orden Ubicacion":
                 prm_Contenido.SetCurrentKey("Cod. Almacen", "Cod. Bin");
             else begin
-                prm_Contenido.SetCurrentKey("Cod. Almacen", "No. Producto", Bloqueado, "Fecha Caducidad", "Cod. Bin");
+                prm_Contenido.FilterGroup(10);
                 case prm_Tramo of
                     1:
-                        prm_Contenido.SetFilter("Fecha Caducidad", '<>%1', 0D);
+                        begin
+                            prm_Contenido.SetCurrentKey("Cod. Almacen", "No. Producto", Bloqueado, "Fecha Caducidad", "Cod. Bin");
+                            prm_Contenido.SetFilter("Fecha Caducidad", '<>%1', 0D);
+                        end;
                     2:
-                        prm_Contenido.SetRange("Fecha Caducidad", 0D);
-                    else
-                        exit(false);
+                        begin
+                            prm_Contenido.SetCurrentKey("Cod. Almacen", "No. Producto", "Fecha Entrada");
+                            prm_Contenido.SetRange("Fecha Caducidad", 0D);
+                        end;
                 end;
-                exit(true);
+                prm_Contenido.FilterGroup(0);
+                exit(prm_Tramo in [1, 2]);
             end;
         end;
         exit(prm_Tramo = 1);

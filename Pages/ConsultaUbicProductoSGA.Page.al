@@ -101,7 +101,7 @@ page 51108 "Consulta Ubic. Producto SGA"
                 field(SoloDisponible; SoloDisponible)
                 {
                     Caption = 'Solo con cantidad disponible';
-                    ToolTip = 'Oculta las ubicaciones bloqueadas y las que tienen todo reservado.';
+                    ToolTip = 'Oculta lo que no se puede coger: lo bloqueado, lo que está todo reservado y lo caducado.';
                     ApplicationArea = All;
 
                     trigger OnValidate()
@@ -297,10 +297,8 @@ page 51108 "Consulta Ubic. Producto SGA"
 
         if SoloDisponible then
             Rec.FiltrarCogible()
-        else begin
-            Rec.SetRange(Bloqueado);
-            Rec.SetRange("Cantidad Disponible");
-        end;
+        else
+            Rec.QuitarFiltroCogible();
 
         rTotal.CopyFilters(Rec);
         // CalcSums suma en la base de datos; con el filtro del grupo, que es un FlowField, se suma

@@ -17,7 +17,7 @@ Para quien trabaja con SGA cada día. Cada uno lee su apartado; el último dice 
 
 - Una **zona** puede estar reservada a unos productos (por ejemplo, un pasillo para los productos externos con `(NAC)` en la descripción). Esos productos solo se proponen en su zona y los demás nunca se proponen en ella. Al ubicarlos, *Por qué ahí* (o *Motivo*) empieza por la zona: *Zona EXT-NAC, reservada a este producto. …*. `(NAC)` y `(SP)` solo cuentan en los **productos externos**: un producto propio no va a esas zonas aunque lo lleve en la descripción. Si lo dejas a mano en otro sitio, SGA avisa y pide confirmación.
 
-- Todo movimiento queda en **Movimientos de ubicación**, que no se edita. Un error se corrige con otro movimiento. Solo *Inicializar contenido*, al empezar de cero, los borra.
+- Todo movimiento queda en **Movimientos de ubicación**, que no se edita. Un error se corrige con otro movimiento. Solo *Inicializar contenido*, al empezar de cero en un entorno de pruebas, los borra.
 
 | Quién | Rol de BC | Apartado |
 |---|---|---|
@@ -100,7 +100,7 @@ Ni el producto ni el palé se leen: solo la ubicación. Si lo leído no es una u
 
 Al terminar sale *Orden terminada*, la playa en la que dejarla y que lo recogido ya está en el pedido. Si quedan líneas retenidas, dice que la orden está recorrida y cuántas quedan para el responsable. Si dice que no se ha podido pasar al pedido, avisa a oficina: no se pierde nada.
 
-**En qué orden sale.** De un pedido salen primero los palés, luego las cajas (las de más volumen antes, para que queden abajo) y por último los sueltos. Se recoge primero de palés completos de almacenamiento, luego de picking y lo que falte de las demás ubicaciones (menos la de ajustes). Dentro de cada paso manda la estrategia de picking: lo que entró antes (FIFO), lo que antes caduca, y lo que no tiene caducidad al final (FEFO) o por orden de ubicación (por su código). Lo que se traslada o se repone conserva su fecha de entrada.
+**En qué orden sale.** De un pedido salen primero los palés, luego las cajas (las de más volumen antes, para que queden abajo) y por último los sueltos. Se recoge primero de palés completos de almacenamiento, luego de picking y lo que falte de las demás ubicaciones (menos la de ajustes). Dentro de cada paso manda la estrategia de picking: lo que entró antes (FIFO), lo que antes caduca y después lo que no tiene caducidad, por lo que entró antes (FEFO), o por orden de ubicación (por su código). Lo que se traslada o se repone conserva su fecha de entrada. **Lo caducado no se coge** ni en el picking ni en las reposiciones: se queda en su ubicación, en rojo, hasta que se decida qué hacer con ello.
 
 ### Preparar el terminal (una vez)
 
@@ -224,7 +224,7 @@ El grupo **Picking** del rol *Almacén SGA* cuenta, en el almacén por defecto. 
 | Terminadas hoy (verde) | Órdenes terminadas en la fecha de trabajo |
 | Desvíos de ubicación hoy (amarillo) | Líneas recogidas hoy en un hueco distinto del propuesto |
 
-Las pilas de órdenes no cuentan las reposiciones. Los grupos *Ubicaciones*, *Contenido* y *Actividad de hoy* resumen el estado del almacén.
+Las pilas de órdenes no cuentan las reposiciones. Los grupos *Ubicaciones*, *Contenido* y *Actividad de hoy* resumen el estado del almacén. En *Contenido*, **Caducados o próximos a caducar** (rojo) cuenta lo ya caducado y lo que caduca dentro de los días de aviso de la configuración; al pulsarla salen esas líneas.
 
 ### Asignar y dar prioridad
 

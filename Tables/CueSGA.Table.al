@@ -83,6 +83,14 @@ table 51105 "Cue SGA"
             CalcFormula = count("Contenido Ubicacion SGA" where("Cod. Almacen" = field("Filtro Almacen"),
                                                                 "Cantidad Reservada" = filter(> 0)));
         }
+        field(23; "Contenido Caducidad Proxima"; Integer)
+        {
+            Caption = 'Caducados o próximos a caducar';
+            Editable = false;
+            FieldClass = FlowField;
+            CalcFormula = count("Contenido Ubicacion SGA" where("Cod. Almacen" = field("Filtro Almacen"),
+                                                                "Fecha Caducidad" = field("Filtro Caducidad")));
+        }
         field(30; "Movimientos Periodo"; Integer)
         {
             Caption = 'Movimientos del periodo';
@@ -249,6 +257,11 @@ table 51105 "Cue SGA"
             Caption = 'Filtro usuario';
             FieldClass = FlowFilter;
         }
+        field(95; "Filtro Caducidad"; Date)
+        {
+            Caption = 'Filtro caducidad';
+            FieldClass = FlowFilter;
+        }
     }
 
     keys
@@ -282,5 +295,7 @@ table 51105 "Cue SGA"
         SetRange("Filtro Momento", CreateDateTime(WorkDate(), 0T), CreateDateTime(WorkDate(), 235959.999T));
         // Sin fecha de envío no cuenta como vencida.
         SetFilter("Filtro Fecha Envio", '<>%1&<=%2', 0D, WorkDate());
+        // Lo que tiene caducidad y caduca dentro de los días de aviso, o ya ha caducado.
+        SetFilter("Filtro Caducidad", '<>%1&<=%2', 0D, WorkDate() + prm_Config."Dias Aviso Caducidad");
     end;
 }

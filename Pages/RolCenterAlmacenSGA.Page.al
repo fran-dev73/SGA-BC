@@ -296,22 +296,6 @@ page 51112 "Rol Center Almacen SGA"
                     Image = Refresh;
                     RunObject = report "Sincronizar Ubicaciones SGA";
                 }
-                action(CargaInicial)
-                {
-                    Caption = 'Carga inicial de contenido';
-                    ToolTip = 'Ubica en los huecos el stock que ya existe en BC. Conviene lanzarlo primero en simulación.';
-                    ApplicationArea = All;
-                    Image = Import;
-                    RunObject = report "Carga Inicial Contenido SGA";
-                }
-                action(InicializarContenido)
-                {
-                    Caption = 'Inicializar contenido';
-                    ToolTip = 'Deja el almacén sin nada ubicado: borra el contenido, los movimientos de ubicación y las órdenes de picking sin terminar. Las ubicaciones se conservan. Sirve para repetir la carga inicial desde cero.';
-                    ApplicationArea = All;
-                    Image = Delete;
-                    RunObject = report "Inicializar Contenido SGA";
-                }
             }
         }
     }

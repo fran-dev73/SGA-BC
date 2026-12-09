@@ -3,6 +3,7 @@ namespace AntonioNadal.SGA;
 using Microsoft.Foundation.NoSeries;
 using Microsoft.Inventory.Ledger;
 using Microsoft.Inventory.Location;
+using System.Environment;
 using System.Utilities;
 
 /// <summary>
@@ -96,6 +97,14 @@ table 51104 "Config. SGA"
             Caption = 'Estrategia picking';
             DataClassification = ToBeClassified;
             ToolTip = 'Orden en que se coge el stock (FEFO, FIFO…), dentro de cada paso del picking: palés completos de almacenamiento, picking y lo que falte de almacenamiento. Es también el orden con que las reposiciones eligen qué traer de almacenamiento.';
+        }
+        field(32; "Dias Aviso Caducidad"; Integer)
+        {
+            Caption = 'Días de aviso de caducidad';
+            DataClassification = ToBeClassified;
+            InitValue = 30;
+            MinValue = 0;
+            ToolTip = 'Cuántos días antes de caducar empieza a avisar la pila "Caducados o próximos a caducar". Con 0, solo avisa de lo ya caducado. Lo caducado no se coge en el picking ni en las reposiciones.';
         }
         field(40; "Control Capacidad"; Enum "Control Capacidad SGA")
         {
@@ -210,6 +219,7 @@ table 51104 "Config. SGA"
         CerrarQst: Label 'Se da la carga inicial por terminada: las recepciones, los ensamblados y las tareas de producción registrados hasta ahora no volverán a salir para ubicar, y lo que siga sin ubicar quedará solo en Pendiente de ubicar. También se ponen en marcha las tareas de SGA de la cola de proyectos. ¿Desea continuar?';
         CerradaMsg: Label 'Carga inicial cerrada en el movimiento %1.\%2', Comment = '%1 = nº de movimiento de producto, %2 = qué se ha hecho con las tareas de la cola';
     begin
+        ComprobarContenidoCargado('');
         if not cConfirmMgt.GetResponseOrDefault(CerrarQst, false) then
             exit;
         resumen := cArranque.PrepararSGA();
@@ -219,6 +229,71 @@ table 51104 "Config. SGA"
         "Ult. Mov. Carga Inicial" := rItemLedgEntry."Entry No.";
         Modify();
         Message(CerradaMsg, "Ult. Mov. Carga Inicial", resumen);
+    end;
+
+    /// <summary>
+    /// Lo que solo vale para preparar y repetir pruebas (Inicializar contenido, Carga inicial de
+    /// contenido, Preparar prueba de entrada manual) solo se deja en un sandbox: en producción no
+    /// se ve ni se ejecuta.
+    /// </summary>
+    procedure EsEntornoPruebas(): Boolean
+    var
+        EnvironmentInformation: Codeunit "Environment Information";
+    begin
+        exit(EnvironmentInformation.IsSandbox());
+    end;
+
+    procedure ComprobarEntornoPruebas()
+    var
+        SoloPruebasErr: Label 'Esta acción solo se puede usar en un entorno de pruebas.';
+    begin
+        if not EsEntornoPruebas() then
+            Error(SoloPruebasErr);
+    end;
+
+    /// <summary>
+    /// Vuelve a abrir la carga inicial (corte a 0). Lo hace Inicializar contenido del almacén
+    /// entero, que deja SGA como antes de la carga, para poder repetir la puesta en marcha.
+    /// </summary>
+    procedure ReabrirCargaInicial()
+    begin
+        ObtenerConfig();
+        "Ult. Mov. Carga Inicial" := 0;
+        Modify();
+    end;
+
+    /// <summary>
+    /// Orden de la puesta en marcha: los pasos que rehacen el contenido (Carga inicial de
+    /// contenido, Preparar prueba de entrada manual) solo valen antes de cerrar la carga
+    /// inicial. Para repetirlos, Inicializar contenido del almacén entero la reabre.
+    /// </summary>
+    procedure ComprobarCargaAbierta()
+    var
+        CargaCerradaErr: Label 'La carga inicial ya está cerrada (movimiento %1). Este paso solo se puede hacer antes de cerrarla. En un entorno de pruebas, para repetir la puesta en marcha, inicialice el contenido del almacén entero: la vuelve a abrir.', Comment = '%1 = nº de movimiento de producto del cierre';
+    begin
+        ObtenerConfig();
+        if "Ult. Mov. Carga Inicial" <> 0 then
+            Error(CargaCerradaErr, "Ult. Mov. Carga Inicial");
+    end;
+
+    /// <summary>
+    /// Orden de la puesta en marcha: lo que trabaja sobre lo ubicado (Preparar prueba de entrada
+    /// manual, Simular paso a lotes, Cerrar carga inicial) pide que haya contenido en SGA, de la
+    /// carga inicial o de la entrada manual. prm_Almacen en blanco: en cualquier almacén.
+    /// </summary>
+    procedure ComprobarContenidoCargado(prm_Almacen: Code[10])
+    var
+        rContenido: Record "Contenido Ubicacion SGA";
+        SinContenidoErr: Label 'No hay nada ubicado en SGA. Antes hay que hacer la carga inicial de contenido o la entrada manual.';
+        SinContenidoAlmacenErr: Label 'No hay nada ubicado en SGA en el almacén %1. Antes hay que hacer la carga inicial de contenido o la entrada manual.', Comment = '%1 = almacén';
+    begin
+        if prm_Almacen <> '' then
+            rContenido.SetRange("Cod. Almacen", prm_Almacen);
+        if not rContenido.IsEmpty() then
+            exit;
+        if prm_Almacen = '' then
+            Error(SinContenidoErr);
+        Error(SinContenidoAlmacenErr, prm_Almacen);
     end;
 
     /// <summary>

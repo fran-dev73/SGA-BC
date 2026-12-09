@@ -16,7 +16,7 @@ enum 51105 "Estrategia Picking SGA"
     }
     value(1; FEFO)
     {
-        Caption = 'FEFO (primera caducidad)';
+        Caption = 'FEFO (primera caducidad o FIFO si no caduca)';
     }
     value(3; "Orden Ubicacion")
     {

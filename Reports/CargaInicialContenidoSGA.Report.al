@@ -11,13 +11,15 @@ using System.Utilities;
 /// simula (haciendo la carga y deshaciéndola).
 ///
 /// No modifica el stock de BC en ningún caso: solo crea la capa de ubicaciones.
+/// Solo en entornos de prueba (Config. SGA.ComprobarEntornoPruebas), también la simulación: en
+/// producción el stock se da de alta a mano (Ubicar producto, Alta de stock desde la PDA). Solo
+/// se lanza desde Configuración SGA, donde la acción no se ve en producción. Cod. "Carga Inicial
+/// SGA" sigue sirviendo a "Ubicar seleccionadas" de Pendiente de ubicar en cualquier entorno.
 /// </summary>
 report 51102 "Carga Inicial Contenido SGA"
 {
     Caption = 'Carga inicial de contenido SGA';
     ProcessingOnly = true;
-    UsageCategory = Tasks;
-    ApplicationArea = All;
 
     dataset
     {
@@ -129,10 +131,15 @@ report 51102 "Carga Inicial Contenido SGA"
 
     local procedure Ejecutar()
     var
+        rConfig: Record "Config. SGA";
         cCarga: Codeunit "Carga Inicial SGA";
         cConfirmMgt: Codeunit "Confirm Management";
         ConfirmarCargaQst: Label 'Se va a crear el contenido inicial de las ubicaciones del almacén %1 a partir del stock actual. ¿Desea continuar?', Comment = '%1 = almacén';
     begin
+        rConfig.ComprobarEntornoPruebas();
+        // La simulación no ubica nada: se puede consultar con la carga cerrada.
+        if not blnSimular then
+            rConfig.ComprobarCargaAbierta();
         if (not blnSimular) and GuiAllowed() then
             if not cConfirmMgt.GetResponseOrDefault(StrSubstNo(ConfirmarCargaQst, codAlmacen), false) then
                 exit;

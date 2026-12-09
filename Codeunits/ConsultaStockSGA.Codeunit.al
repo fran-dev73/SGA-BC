@@ -134,9 +134,10 @@ codeunit 51103 "Consulta Stock SGA"
     /// desglosado por lote. Con el producto en blanco, todos los del almacén.
     /// Un producto sin lotes de BC se acumula sin lote: su stock de BC no lo lleva aunque SGA
     /// guarde el del ensamblado, y comparar lote a lote daría una fila "sin ubicar" y otra
-    /// "sobra" de la misma mercancía.
+    /// "sobra" de la misma mercancía. Con prm_LoteDeSGA se deja siempre el lote que tiene el
+    /// palé en SGA (LeerStockConLotesSGA).
     /// </summary>
-    local procedure AcumularContenidoUbicado(prm_Producto: Code[20]; prm_Almacen: Code[10]; var rStock: Record "Buffer Conciliacion SGA")
+    local procedure AcumularContenidoUbicado(prm_Producto: Code[20]; prm_Almacen: Code[10]; var rStock: Record "Buffer Conciliacion SGA"; prm_LoteDeSGA: Boolean)
     var
         rContenido: Record "Contenido Ubicacion SGA";
         conLoteBC: Dictionary of [Code[20], Boolean];
@@ -154,17 +155,31 @@ codeunit 51103 "Consulta Stock SGA"
             exit;
 
         repeat
-            if not conLoteBC.Get(rContenido."No. Producto", loteEstandarProducto) then begin
-                loteEstandarProducto := LoteEstandar(rContenido."No. Producto");
-                conLoteBC.Add(rContenido."No. Producto", loteEstandarProducto);
-            end;
             lote := rContenido."No. Lote";
-            if not loteEstandarProducto then
-                lote := '';
+            if not prm_LoteDeSGA then begin
+                if not conLoteBC.Get(rContenido."No. Producto", loteEstandarProducto) then begin
+                    loteEstandarProducto := LoteEstandar(rContenido."No. Producto");
+                    conLoteBC.Add(rContenido."No. Producto", loteEstandarProducto);
+                end;
+                if not loteEstandarProducto then
+                    lote := '';
+            end;
             if cUM.LeerUMBase(rContenido."No. Producto", umBase) then
                 AcumularFila(rStock, rContenido."No. Producto", rContenido."Cod. Almacen",
                              lote, umBase, 0, rContenido."Cantidad Base");
         until rContenido.Next() = 0;
+    end;
+
+    /// <summary>
+    /// Stock de BC por producto, almacén y lote de todos los almacenes, y lo ubicado en SGA con
+    /// el lote que tiene cada palé en SGA, aunque el producto no lleve lotes de BC. Es la
+    /// lectura de la simulación del paso a lotes (Cod. "Paso a Lotes SGA"). prm_Stock tiene que
+    /// ser temporal.
+    /// </summary>
+    procedure LeerStockConLotesSGA(var prm_Stock: Record "Buffer Conciliacion SGA" temporary)
+    begin
+        AcumularStockPorLote('', '', prm_Stock);
+        AcumularContenidoUbicado('', '', prm_Stock, true);
     end;
 
     /// <summary>
@@ -223,7 +238,7 @@ codeunit 51103 "Consulta Stock SGA"
             prm_Ventana.Fase(LeyendoStockLbl);
             AcumularStockPorLote('', prm_Almacen, prm_Stock);
             prm_Ventana.Fase(LeyendoUbicadoLbl);
-            AcumularContenidoUbicado('', prm_Almacen, prm_Stock);
+            AcumularContenidoUbicado('', prm_Almacen, prm_Stock, false);
             exit;
         end;
 
@@ -234,7 +249,7 @@ codeunit 51103 "Consulta Stock SGA"
             repeat
                 prm_Ventana.Avanzar(StrSubstNo(LeyendoProductoLbl, rItem."No."));
                 AcumularStockPorLote(rItem."No.", prm_Almacen, prm_Stock);
-                AcumularContenidoUbicado(rItem."No.", prm_Almacen, prm_Stock);
+                AcumularContenidoUbicado(rItem."No.", prm_Almacen, prm_Stock, false);
             until rItem.Next() = 0;
     end;
 
@@ -689,7 +704,7 @@ codeunit 51103 "Consulta Stock SGA"
         prm_UbicadoBase := 0;
 
         AcumularStockPorLote(prm_Producto, prm_Almacen, TempStock);
-        AcumularContenidoUbicado(prm_Producto, prm_Almacen, TempStock);
+        AcumularContenidoUbicado(prm_Producto, prm_Almacen, TempStock, false);
         // Sin lotes de BC, el stock de BC no lleva lote aunque SGA guarde el del ensamblado: se
         // mira el total del producto, como en la conciliación.
         if (prm_Lote <> '') and LoteEstandar(prm_Producto) then
@@ -717,7 +732,7 @@ codeunit 51103 "Consulta Stock SGA"
     begin
         Clear(prm_Lotes);
         AcumularStockPorLote(prm_Producto, prm_Almacen, TempStock);
-        AcumularContenidoUbicado(prm_Producto, prm_Almacen, TempStock);
+        AcumularContenidoUbicado(prm_Producto, prm_Almacen, TempStock, false);
         TempStock.SetFilter(Diferencia, '>0');
         if TempStock.FindSet() then
             repeat

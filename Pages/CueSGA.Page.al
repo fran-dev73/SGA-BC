@@ -132,6 +132,13 @@ page 51111 "Cue SGA"
                     ToolTip = 'Líneas de contenido con cantidad comprometida por órdenes de picking.';
                     ApplicationArea = All;
                 }
+                field("Contenido Caducidad Proxima"; Rec."Contenido Caducidad Proxima")
+                {
+                    ToolTip = 'Líneas de contenido ya caducadas (en rojo, no se cogen) o que caducan dentro de los días de aviso de la configuración SGA.';
+                    ApplicationArea = All;
+                    DrillDownPageId = "Contenido Ubicaciones SGA";
+                    Style = Unfavorable;
+                }
                 field("Contenido Bloqueado"; Rec."Contenido Bloqueado")
                 {
                     ToolTip = 'Líneas de contenido bloqueadas, que el motor de picking no propone.';

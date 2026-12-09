@@ -23,7 +23,7 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 
 | Flujo | En una frase |
 |---|---|
-| Puesta en marcha | Se generan las ubicaciones con tipo y capacidad, se imprimen sus etiquetas y se ubica el stock de BC con la carga inicial (simulando antes). |
+| Puesta en marcha | Se generan las ubicaciones con tipo y capacidad, se imprimen sus etiquetas y se da de alta el stock a mano (*Ubicar producto*, *Alta de stock* en la PDA) y se cierra la carga inicial. La carga inicial automática y la inicialización son solo para entornos de prueba. |
 | Recepción de compra | Tras registrar el albarán, *Ubicar recepciones* propone un hueco por línea y el operario confirma. |
 | Producción | *Imprimir y ubicar palés* ubica cada palé al imprimir su etiqueta; lo que falte sale en *Pendiente de ubicar* (*Ubicar ensamblados* está oculta por ahora). |
 | Venta | Oficina envía el pedido a picking, el preparador recoge línea a línea y lo deja en la playa de la orden (una por defecto, cambiable antes de empezar), y la cantidad a enviar y los lotes pasan solos al pedido. |
@@ -39,7 +39,7 @@ SGA es el módulo de gestión de ubicaciones del almacén dentro de Business Cen
 - **Todo palé lleva su SSCC**: el de su etiqueta (proveedor o producción) o uno nuevo si no la trae. Las cajas sueltas siguen siendo de su palé aunque cambien de hueco.
 - Una **zona reservada** (por clase de artículo y, solo en productos externos, texto de la descripción: `(NAC)` con precinto, `(SP)` sin precinto) recibe solo sus productos, y esos productos solo van a ella; si se llena, se avisa. En los productos propios la descripción no cuenta nunca. Dejarlo a mano fuera de su zona pide confirmación.
 - Dentro de cada tipo, el orden lo da la **estrategia** de la configuración. Para producción, el **primer hueco vacío** siguiendo el recorrido; para compras, la casa del producto, si no junto a lo que ya hay y si no el primer hueco libre.
-- Al recoger se coge primero lo que antes caduca, y lo que no tiene caducidad al final (FEFO, configurable), palés enteros de almacenamiento si el pedido llega a un palé, y lo demás de picking.
+- Al recoger se coge primero lo que antes caduca, y lo que no tiene caducidad por antigüedad (FEFO, configurable); lo caducado no se coge y una pila avisa de lo que va a caducar; palés enteros de almacenamiento si el pedido llega a un palé, y lo demás de picking.
 
 ## Cómo se repone el picking
 
